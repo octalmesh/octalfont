@@ -264,13 +264,13 @@ jobs:
           HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         if: steps.exists.outputs.published != 'true' && env.HAS_TOKEN == 'true'
-        run: 'npm publish dist/*.tgz --access public --provenance $DRY'
+        run: 'npm publish ./dist/*.tgz --access public --provenance $DRY'
 
       - name: "Run: Publish with trusted publishing (OIDC)"
         env:
           HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
         if: steps.exists.outputs.published != 'true' && env.HAS_TOKEN != 'true'
-        run: 'npm publish dist/*.tgz --access public $DRY'
+        run: 'npm publish ./dist/*.tgz --access public $DRY'
 
   github-packages:
     name: "Publish to GitHub Packages"
@@ -314,4 +314,4 @@ jobs:
 
       - name: "Run: Publish"
         if: steps.exists.outputs.published != 'true'
-        run: 'npm publish dist/*.tgz --registry "$REGISTRY" $DRY'
+        run: 'npm publish ./dist/*.tgz --registry "$REGISTRY" $DRY'

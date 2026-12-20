@@ -1,5 +1,13 @@
 # octalfont
 
+## 0.5.1
+
+### Patch Changes
+
+- 3feb8f5: Prefix tarball paths with `./` in `reusable-font-publish.yaml` so `npm publish`
+  treats `dist/*.tgz` as a local file instead of a GitHub repository shorthand
+  (`owner/repo`).
+
 ## 0.5.0
 
 ### Minor Changes
