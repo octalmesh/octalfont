@@ -25,13 +25,16 @@ class Changeset:
 
     Attributes:
         path: The file.
-        bump: Bump level; ``none`` for an empty changeset.
+        bump: Bump level of the font (or tool); ``none`` for an empty changeset.
         summary: Changelog text.
+        npm_bump: Bump level of the npm package, ``none`` if the changeset leaves it to the default
+            (the same level as the font).
     """
 
     path: Path
     bump: str
     summary: str
+    npm_bump: str = NO_BUMP
 
     @property
     def empty(self) -> bool:
@@ -49,6 +52,18 @@ def highest_bump(changesets: list[Changeset]) -> str:
         The strongest bump, or ``none``.
     """
     return max((c.bump for c in changesets), key=_RANK.__getitem__, default=NO_BUMP)
+
+
+def highest_npm_bump(changesets: list[Changeset]) -> str:
+    """Find the explicit level asked for the npm package.
+
+    Args:
+        changesets: Pending changesets.
+
+    Returns:
+        The strongest npm bump, or ``none`` if no changeset names one.
+    """
+    return max((c.npm_bump for c in changesets), key=_RANK.__getitem__, default=NO_BUMP)
 
 
 def is_changeset_path(path: str) -> bool:
@@ -95,32 +110,52 @@ class ChangesetStore:
             raise ReleaseError(f"{path.name}: missing '---' front matter")
 
         front, body = match.group(1).strip(), match.group(2).strip()
-        bump = NO_BUMP
+        bump = npm_bump = NO_BUMP
 
         for line in filter(str.strip, front.splitlines()):
+            target, level = self._parse_line(path.name, line)
+
             # Repeated lines for the package keep the strongest bump instead of the last one
-            bump = max(bump, self._parse_line(path.name, line), key=_RANK.__getitem__)
+            if target == "npm":
+                npm_bump = max(npm_bump, level, key=_RANK.__getitem__)
+            else:
+                bump = max(bump, level, key=_RANK.__getitem__)
+
+        if bump == NO_BUMP and npm_bump != NO_BUMP:
+            raise ReleaseError(
+                f"{path.name}: it names only the npm package '{self.cfg.npm_package}'. A release is cut "
+                f"for the font, so list '{self.cfg.name}' too (its bump may differ from the package's)"
+            )
 
         if bump != NO_BUMP and not body:
             raise ReleaseError(f"{path.name}: the summary is empty")
 
-        return Changeset(path, bump, body)
+        return Changeset(path, bump, body, npm_bump)
 
-    def _parse_line(self, file_name: str, line: str) -> str:
+    def _parse_line(self, file_name: str, line: str) -> tuple[str, str]:
+        """Read one ``"package": level`` line.
+
+        Returns:
+            ``("font", bump)`` for the repository's own package, ``("npm", bump)`` for the npm package.
+        """
         key, separator, value = line.partition(":")
 
         if not separator:
             raise ReleaseError(f"{file_name}: cannot parse front matter line '{line}'")
 
         key, value = key.strip().strip("\"'"), value.strip().strip("\"'")
+        known = [self.cfg.name] + ([self.cfg.npm_package] if self.cfg.npm_package else [])
 
-        if key != self.cfg.name:
-            raise ReleaseError(f"{file_name}: unknown package '{key}' (this repository is '{self.cfg.name}')")
+        if key not in known:
+            raise ReleaseError(f"{file_name}: unknown package '{key}' (known: {', '.join(known)})")
 
         if value not in BUMPS:
             raise ReleaseError(f"{file_name}: bump must be one of {', '.join(BUMPS)}, got '{value}'")
 
-        return self.cfg.scheme.normalize_bump(value)
+        if key == self.cfg.npm_package:
+            return "npm", value
+
+        return "font", self.cfg.scheme.normalize_bump(value)
 
     def pending(self) -> list[Changeset]:
         """Read every changeset that has not been released.
@@ -136,7 +171,12 @@ class ChangesetStore:
         return [self.parse(p) for p in paths]
 
     def add(
-        self, bump: str | None, summary: str = "", name: str | None = None, rng: random.Random | None = None
+        self,
+        bump: str | None,
+        summary: str = "",
+        name: str | None = None,
+        rng: random.Random | None = None,
+        npm_bump: str | None = None,
     ) -> Path:
         """Write a new changeset.
 
@@ -145,13 +185,20 @@ class ChangesetStore:
             summary: Changelog text.
             name: File name without ``.md``; random by default.
             rng: Source of random names.
+            npm_bump: Bump level of the npm package; by default it follows the font's.
 
         Returns:
             The created file.
 
         Raises:
-            ReleaseError: If the named file exists.
+            ReleaseError: If the named file exists, or ``npm_bump`` is given without a package or a bump.
         """
+        if npm_bump and not self.cfg.npm_package:
+            raise ReleaseError("this repository has no npm package: set 'npmPackage' in .changeset/config.json")
+
+        if npm_bump and bump is None:
+            raise ReleaseError("an empty changeset cannot carry an npm bump")
+
         self.directory.mkdir(exist_ok=True)
 
         for _ in range(_NAME_ATTEMPTS):
@@ -166,6 +213,7 @@ class ChangesetStore:
             raise ReleaseError(f"could not find a free changeset name in {_NAME_ATTEMPTS} attempts; pass --name")
 
         front = "" if bump is None else f'"{self.cfg.name}": {bump}\n'
+        front += f'"{self.cfg.npm_package}": {npm_bump}\n' if npm_bump else ""
         body = "" if bump is None else f"\n{summary.strip()}\n"
         path.write_text(f"---\n{front}---\n{body}", encoding="utf-8", newline="\n")
 

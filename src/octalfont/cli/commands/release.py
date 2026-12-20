@@ -46,6 +46,11 @@ class AddCommand(ReleaseSubcommand):
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Declare the changeset options."""
         parser.add_argument("--bump", choices=BUMPS)
+        parser.add_argument(
+            "--npm-bump",
+            choices=BUMPS,
+            help="level for the npm package (default: the same as the font's); needs npmPackage in the config",
+        )
         parser.add_argument("-m", "--message", help="one-line summary for the changelog")
         parser.add_argument("--empty", action="store_true", help="empty changeset: no version bump, no changelog entry")
         parser.add_argument("--name", help="file name without .md (default: random)")
@@ -56,7 +61,7 @@ class AddCommand(ReleaseSubcommand):
             path = service.changesets.add(None, name=args.name)
         else:
             bump, summary = self._collect(service, args, ui)
-            path = service.changesets.add(bump, summary, name=args.name)
+            path = service.changesets.add(bump, summary, name=args.name, npm_bump=args.npm_bump)
 
         ui.value(path.relative_to(service.root).as_posix())
 
@@ -90,6 +95,12 @@ class StatusCommand(ReleaseSubcommand):
         current = service.version_file.read() if upcoming else None
         ui.changesets(pending, current, upcoming)
 
+        if upcoming and service.npm_version_file:
+            ui.value(
+                f"npm package {service.cfg.npm_package}: "
+                f"{service.npm_version_file.read()} -> {service.next_npm_version()}"
+            )
+
         return 0
 
 
@@ -116,9 +127,13 @@ class NextCommand(ReleaseSubcommand):
     name = "next"
     help = "print the version the pending changesets would produce"
 
+    def add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Declare ``--npm``."""
+        parser.add_argument("--npm", action="store_true", help="print the version of the npm package instead")
+
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
         """Print it, or an empty line."""
-        ui.value(service.next_version() or "")
+        ui.value((service.next_npm_version() if args.npm else service.next_version()) or "")
 
         return 0
 
@@ -129,9 +144,19 @@ class CurrentCommand(ReleaseSubcommand):
     name = "current"
     help = "print the version in the version file"
 
+    def add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Declare ``--npm``."""
+        parser.add_argument("--npm", action="store_true", help="print the version of the npm package instead")
+
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
         """Print it."""
-        ui.value(service.version_file.read())
+        if args.npm:
+            if service.npm_version_file is None:
+                raise ReleaseError("this repository has no npm package: set 'npmPackage' in .changeset/config.json")
+
+            ui.value(service.npm_version_file.read())
+        else:
+            ui.value(service.version_file.read())
 
         return 0
 

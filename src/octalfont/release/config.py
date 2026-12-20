@@ -26,6 +26,8 @@ class ReleaseConfig:
         tag_prefix: Prefix of release tags.
         changelog: Changelog file.
         paths: Globs whose changes require a changeset.
+        npm_package: Name of the npm package versioned separately from the font
+            (its version is ``npm.version`` in ``font.yaml``); ``None`` if there is none.
     """
 
     name: str
@@ -36,6 +38,7 @@ class ReleaseConfig:
     tag_prefix: str = "v"
     changelog: str = "CHANGELOG.md"
     paths: list[str] = field(default_factory=list)
+    npm_package: str | None = None
 
     @property
     def scheme(self) -> VersionScheme:
@@ -81,4 +84,15 @@ class ReleaseConfig:
         values = {attribute: data[key] for attribute, key in keys.items() if key in data}
         values.setdefault("version_file", scheme_for(scheme).default_version_file)
 
-        return cls(name=data["name"], scheme_name=scheme, paths=list(data.get("paths", [])), **values)
+        npm_package = data.get("npmPackage")
+
+        if npm_package is not None and scheme != "font":
+            raise ReleaseError(f"{where}: 'npmPackage' only makes sense with the 'font' scheme")
+
+        return cls(
+            name=data["name"],
+            scheme_name=scheme,
+            paths=list(data.get("paths", [])),
+            npm_package=npm_package,
+            **values,
+        )

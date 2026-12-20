@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .. import gf
 from ..config import FontConfig
@@ -13,9 +14,11 @@ from ..legal_files import LEGAL_FILES, LICENSE_FILE
 from .css import font_face, stylesheet
 from .faces import Face, cmap_of, find_faces, write_woff2
 from .manifest import metadata_json, package_json
-from .naming import npm_version, package_name, slug
+from .naming import package_name, package_version, slug
 from .readme import readme
 from .subsets import subset_codepoints
+
+REGISTRIES = ("npm", "github")
 
 
 def _default_face(faces: list[Face]) -> Face:
@@ -33,22 +36,38 @@ def _write_text(path: Path, text: str) -> None:
 class PackageBuilder:
     """Builds the npm package of one family from its built fonts."""
 
-    def __init__(self, cfg: FontConfig, out_dir: Path) -> None:
+    def __init__(self, cfg: FontConfig, out_dir: Path, registry: str = "npm") -> None:
         """Validate names and read the fonts.
 
         Args:
             cfg: Family configuration.
             out_dir: Parent directory of the package.
+            registry: ``npm`` or ``github`` (GitHub Packages).
 
         Raises:
-            WebError: If the name is invalid or no fonts exist.
+            WebError: If the name is invalid, the registry unknown or no fonts exist.
         """
+        if registry not in REGISTRIES:
+            raise WebError(f"registry must be one of {', '.join(REGISTRIES)}, got '{registry}'")
+
         self.cfg = cfg
+        self.registry = registry
         self.name = package_name(cfg)
-        self.version = npm_version(cfg.version)
+        self.version = package_version(cfg)
+
+        if registry == "github":
+            self._check_github_scope()
+
         self.faces = find_faces(cfg)
         self.stem = slug(cfg)
         self.target = out_dir / self.stem
+
+    def _check_github_scope(self) -> None:
+        """GitHub Packages only accepts ``@<owner of the repository>/<name>``."""
+        owner = urlparse(self.cfg.repository).path.strip("/").split("/")[0].lower()
+
+        if not self.name.startswith(f"@{owner}/"):
+            raise WebError(f"GitHub Packages needs the scope @{owner} (the repository owner), got '{self.name}'")
 
     def build(self) -> Path:
         """Write the package, replacing an earlier one.
@@ -114,12 +133,15 @@ class PackageBuilder:
         return files
 
     def _write_manifests(self, subsets: dict[str, set[int]], default: Face) -> None:
-        package = package_json(self.cfg, self.name, self.version, list(subsets))
+        package = package_json(self.cfg, self.name, self.version, list(subsets), self.registry)
         metadata = metadata_json(self.cfg, self.version, default, self.faces, subsets)
 
         _write_text(self.target / "package.json", json.dumps(package, indent=2, ensure_ascii=False) + "\n")
         _write_text(self.target / "metadata.json", json.dumps(metadata, indent=2) + "\n")
-        _write_text(self.target / "README.md", readme(self.cfg, self.name, self.version, self.faces, list(subsets)))
+        _write_text(
+            self.target / "README.md",
+            readme(self.cfg, self.name, self.version, self.faces, list(subsets), self.registry),
+        )
 
     def _copy_legal_files(self) -> None:
         for name in LEGAL_FILES:
@@ -130,14 +152,15 @@ class PackageBuilder:
             raise WebError(f"{LICENSE_FILE} is missing: the license must travel with the font files")
 
 
-def build_package(cfg: FontConfig, out_dir: Path) -> Path:
+def build_package(cfg: FontConfig, out_dir: Path, registry: str = "npm") -> Path:
     """Write the npm package of a family.
 
     Args:
         cfg: Family configuration.
         out_dir: Parent directory.
+        registry: ``npm`` or ``github`` (GitHub Packages).
 
     Returns:
         ``<out_dir>/<slug>``.
     """
-    return PackageBuilder(cfg, out_dir).build()
+    return PackageBuilder(cfg, out_dir, registry).build()
