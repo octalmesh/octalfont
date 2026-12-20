@@ -18,7 +18,7 @@ Subsets come from the Google Fonts glyph sets the family targets (latin,
 cyrillic, vietnamese), so browsers download only the scripts a page uses.
 """
 
-from .naming import npm_version, package_name, slug
+from .naming import npm_version, package_name, package_version, slug
 from .package import PackageBuilder, build_package
 from .subsets import subset_codepoints, unicode_range
 
@@ -27,6 +27,7 @@ __all__ = [
     "build_package",
     "npm_version",
     "package_name",
+    "package_version",
     "slug",
     "subset_codepoints",
     "unicode_range",

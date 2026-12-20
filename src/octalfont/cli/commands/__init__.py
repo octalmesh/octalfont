@@ -6,6 +6,7 @@ from .build import BuildCommand
 from .check import CheckCommand
 from .distribute import NpmCommand, PackageCommand
 from .doctor import DoctorCommand
+from .pin import PinCommand
 from .postprocess import PostprocessCommand
 from .release import ReleaseCommand
 from .sources import SourcesCommand
@@ -19,6 +20,7 @@ COMMANDS: tuple[Command, ...] = (
     NpmCommand(),
     AssetsCommand(),
     ReleaseCommand(),
+    PinCommand(),
     DoctorCommand(),
 )
 

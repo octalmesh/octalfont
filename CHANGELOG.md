@@ -1,5 +1,26 @@
 # octalfont
 
+## 0.5.0
+
+### Minor Changes
+
+- ee47975: Font releases are published to GitHub Packages as well
+  (`octalfont npm --registry github`: own README and publishConfig), and attach
+  the plain font files, a Font Bakery report and SHA256SUMS next to the archive.
+  The publish workflow can be run by hand as a dry run, skips versions that are
+  already published and checks npm for trusted publishing. 0.x font releases are
+  GitHub pre-releases.
+
+- 9c6ffe6: The npm package of a font has its own SemVer version (`npm.version` in
+  `font.yaml`, `npmPackage` in the changeset config), bumped by changesets
+  separately from the font: `release add --npm-bump`, `release current --npm`,
+  `release next --npm`.
+
+- 29c7a1f: New `octalfont pin`: pins the reusable workflows and `requirements.txt` of a
+  font repository to one release tag, and `pin --check` (run by CI and Publish)
+  rejects branches and mixed versions. The release archive now carries
+  `DESCRIPTION.en_us.html` and `ARTICLE.en_us.html` when present.
+
 ## 0.4.0
 
 ### Minor Changes

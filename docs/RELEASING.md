@@ -33,15 +33,16 @@ a bot-maintained **release pull request** ships it, and a deliberate click on
   <h2 id="overview">Overview</h2>
 </div>
 
-|                  | OctalFont (the tool)      | Font repositories                                               |
-|------------------|---------------------------|-----------------------------------------------------------------|
-| Version scheme   | SemVer `X.Y.Z`            | `MAJOR.MINOR` with a three-digit minor, `1.001`                 |
-| Version lives in | `../pyproject.toml`          | `sources/font.yaml`                                             |
-| Tag              | `v0.1.0`                  | `v1.001`                                                        |
-| Bump levels      | `patch`, `minor`, `major` | `minor` (`patch` is an alias), `major`                          |
-| Release asset    | wheel + sdist             | `<Family>-v1.001.zip` (Google Fonts layout) and the npm tarball |
-| Registry         | git tag, optional PyPI    | npm: `@octalmesh/octal-titan` (opt-in)                          |
-| Changelog        | `../CHANGELOG.md`            | `../CHANGELOG.md`                                                  |
+|                  | OctalFont (the tool)             | Font repositories                                                                    |
+|------------------|----------------------------------|--------------------------------------------------------------------------------------|
+| Version scheme   | SemVer `X.Y.Z`                   | `MAJOR.MINOR` with a three-digit minor, `1.001`                                      |
+| Version lives in | `../pyproject.toml`              | `sources/font.yaml`                                                                  |
+| Tag              | `v0.1.0`                         | `v1.001`                                                                             |
+| Bump levels      | `patch`, `minor`, `major`        | `minor` (`patch` is an alias), `major`                                               |
+| Package version  | (the wheel has the tool version) | npm package: SemVer `X.Y.Z`, `npm.version` in `sources/font.yaml`, bumped separately |
+| Release asset    | wheel + sdist                    | `<Family>-v1.001.zip`, the plain font files, the npm tarball, a QA report, checksums |
+| Registry         | git tag, optional PyPI           | GitHub Packages and npm: `@octalmesh/octal-titan`                                    |
+| Changelog        | `../CHANGELOG.md`                | `../CHANGELOG.md`                                                                    |
 
 Branches:
 
@@ -182,45 +183,80 @@ own; they ship with the next release.
   create the `pypi` environment and register a trusted publisher for the
   project.
 
-When the tool releases a new version, bump two things in each font repository
-together: the pin in `requirements.txt` and the `@vX.Y.Z` suffix of the reusable
-workflow references (Dependabot opens a pull request for the references).
+When the tool releases a new version, run `octalfont pin vX.Y.Z` in each font
+repository: it moves the pin in `requirements.txt` and the `@vX.Y.Z` suffix of
+the reusable workflow references together. Release the tool *first*: the
+references must point at a tag that exists.
 
 <div align="center">
   <h2 id="where-the-fonts-are-distributed">Where the fonts are distributed</h2>
 </div>
 
-Each font release produces three things from the same build:
+Each font release produces these files from one build, all attached to the
+GitHub Release (and covered by one build-provenance attestation):
 
-- the upstream archive `<Family>-vX.YYY.zip` (`../fonts`, `OFL.txt`,
-  `AUTHORS.txt`, `CONTRIBUTORS.txt`, `README.md`);
-- an **npm package** `@octalmesh/<family-slug>` (`octalfont npm`) for
+- the archive `<Family>-vX.YYY.zip` (`fonts/`, `OFL.txt`, `AUTHORS.txt`,
+  `CONTRIBUTORS.txt`, `README.md`, and `DESCRIPTION.en_us.html` /
+  `ARTICLE.en_us.html` when the repository has them);
+- every built font as a plain file (`<Family>-Regular.ttf`, `.otf`, `.woff2`),
+  so `releases/latest/download/<file>` is a stable link;
+- the **npm package** tarball `@octalmesh/<family-slug>` (`octalfont npm`) for
   self-hosting: WOFF2 files split by script (latin, cyrillic, vietnamese),
-  `@font-face` CSS with `unicode-range`, the OFL and a README.
-  Usage: `npm install @octalmesh/octal-titan` and
-  `import "@octalmesh/octal-titan"`. jsDelivr and unpkg serve it without extra
-  work;
-- a **build-provenance attestation** for the archive and the tarball.
+  `@font-face` CSS with `unicode-range`, the OFL and a README;
+- `fontbakery-report.md`, the QA report of the TTFs, and `SHA256SUMS.txt`.
 
-The tarball is always attached to the GitHub Release. **Publishing to npmjs.com
-is opt-in** per font repository, so nothing leaves GitHub until you decide.
+**Two version lines.** The font is `MAJOR.MINOR` (`1.001`, Google Fonts rules).
+The npm package is plain SemVer and moves on its own, so it is not limited to
+99 patch releases per font minor. `npm.version` in `sources/font.yaml` holds
+it and `.changeset/config.json` names the package (`"npmPackage"`). Every font
+release bumps the package, because its content changed; by default by the same
+level as the font. A changeset can ask for a different level:
 
-Package versions map the font version: `1.001` is `1.1.0`, `1.012` is `1.12.0`,
-`2.000` is `2.0.0`. A published npm version can never be reused, so a font
-release that failed half-way is redone with the next font version.
+```md
+---
+"octalfont-titan": minor
+"@octalmesh/octal-titan": patch
+---
+
+Adjusted the spacing of the digits.
+```
+
+or `octalfont release add --bump minor --npm-bump patch -m "..."`. A changeset
+may not name only the package: releases are cut for the font. `metadata.json`
+in the package names the font version it ships. The changelog entry of a
+release states both versions.
+
+**Pre-releases.** A `0.x` font release is created as a GitHub *pre-release*
+(never "latest", so `releases/latest` does not point at it) and Font Bakery
+does not apply the "version must be 1.000 or later" check to it.
+
+**Rehearsal.** Before the real thing run *Actions -> Releasing: Publish -> Run
+workflow* with a tag or branch (for example `dev`) and *dry_run* on. It builds
+and checks everything, runs `npm publish --dry-run` for both registries and
+keeps the files as the `release-assets` artifact; nothing is attached or
+published.
+
+**Pins.** A font repository points at octalfont in two places: the reusable
+workflows (`@vX.Y.Z`) and `requirements.txt`. Both must name the *same release
+tag*, never a branch, because the workflows run with the repository's secrets.
+`octalfont pin vX.Y.Z` rewrites them together; `octalfont pin --check` (run by
+CI and by Publish) fails on a branch or on mixed versions.
 
 <div align="center">
   <h2 id="commands">Commands</h2>
 </div>
 
 ```sh
-octalfont release add [--bump LEVEL -m "summary"] [--empty]   # write a changeset
-octalfont release status                                      # pending changesets and next version
-octalfont release version [--dry-run]                         # (automation) consume changesets
-octalfont release verify --base origin/release                # (automation) release gate
-octalfont release check  --base origin/dev                    # (automation) PR needs a changeset?
-octalfont release notes [VERSION]                             # changelog section of a version
-octalfont release previous VERSION                            # highest tag below VERSION
+octalfont release add [--bump LEVEL [--npm-bump LEVEL] -m "summary"] [--empty]   # write a changeset
+octalfont release status                                                         # pending changesets and next version(s)
+octalfont release current [--npm] / next [--npm]                                 # font (or npm package) version
+octalfont pin vX.Y.Z | --check                                                   # pin workflows and requirements to one tag
+octalfont npm [--registry github] --out DIR                                      # build the npm package (or its GitHub Packages variant)
+octalfont release version [--dry-run]                                            # (automation) consume changesets
+octalfont release verify --base origin/release                                   # (automation) release gate
+octalfont release check  --base origin/dev                                       # (automation) PR needs a changeset?
+octalfont release notes [VERSION]                                                # changelog section of a version
+octalfont release previous VERSION                                               # highest tag below VERSION
 ```
 
 <div align="center">

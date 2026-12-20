@@ -38,9 +38,15 @@ class NpmCommand(ProjectCommand):
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Declare ``--out``."""
         parser.add_argument("--out", default="dist/npm", help="output directory (default: dist/npm)")
+        parser.add_argument(
+            "--registry",
+            choices=("npm", "github"),
+            default="npm",
+            help="target registry: npmjs.com (default) or GitHub Packages (own README and publishConfig)",
+        )
 
     def execute(self, cfg: FontConfig, args: argparse.Namespace, ui: Reporter) -> int:
         """Print the path of the package."""
-        ui.value(str(build_package(cfg, Path(args.out))))
+        ui.value(str(build_package(cfg, Path(args.out), args.registry)))
 
         return 0

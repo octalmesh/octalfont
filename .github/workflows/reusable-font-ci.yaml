@@ -2,6 +2,7 @@
 #                         Reusable: Font CI Workflow                           #
 # ============================================================================ #
 # The build pipeline every font repository runs on pushes and pull requests:   #
+#  0. octalfont is pinned to one release tag everywhere (never a branch)       #
 #  1. regenerate the derived sources and fail if they differ from the commit   #
 #  2. `octalfont check` - legal files, vertical metrics, glyph-set coverage    #
 #  3. `octalfont build` - gftools builder + meta table                         #
@@ -79,6 +80,9 @@ jobs:
       - name: "Setup: Install dependencies"
         run: "pip install -r requirements.txt"
 
+      - name: "Run: Check that octalfont is pinned to a release tag"
+        run: "octalfont pin --check --github"
+
       - name: "Run: Generate sources and verify they are committed"
         run: |
           octalfont sources
@@ -98,7 +102,16 @@ jobs:
 
       - name: "Run: Font Bakery"
         continue-on-error: ${{ !inputs.fontbakery-blocking }}
-        run: 'find fonts -name "*.ttf" -print0 | sort -z | xargs -0 fontbakery check-googlefonts --skip-network -l WARN'
+        run: |
+          VERSION=$(octalfont release current)
+          EXCLUDE=()
+          if [ "${VERSION%%.*}" = "0" ]; then
+            EXCLUDE=(-x com.google.fonts/check/name/version_format)
+          fi
+          find fonts -name "*.ttf" -print0 | sort -z | xargs -0 fontbakery check-googlefonts \
+            --skip-network -l WARN "${EXCLUDE[@]}" --ghmarkdown fontbakery-report.md || STATUS=$?
+          cat fontbakery-report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit "${STATUS:-0}"
 
       - name: "Run: Upload fonts"
         uses: actions/upload-artifact@v7

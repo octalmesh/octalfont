@@ -6,7 +6,33 @@ from ..config import FontConfig
 from .faces import Face
 
 
-def readme(cfg: FontConfig, name: str, version: str, faces: list[Face], subsets: list[str]) -> str:
+def _install(name: str, registry: str) -> str:
+    """The Install section: GitHub Packages needs a token even for public packages."""
+    if registry != "github":
+        return f"""```sh
+npm install {name}
+```"""
+
+    scope = name.split("/")[0]
+
+    return f"""This copy lives on GitHub Packages, which asks for an access token even to install a public
+package. Create a token with the `read:packages` scope and put it in your `.npmrc`:
+
+```ini
+{scope}:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${{GITHUB_TOKEN}}
+```
+
+Then install as usual:
+
+```sh
+npm install {name}
+```"""
+
+
+def readme(
+    cfg: FontConfig, name: str, version: str, faces: list[Face], subsets: list[str], registry: str = "npm"
+) -> str:
     """Write the README of the package.
 
     Args:
@@ -15,6 +41,7 @@ def readme(cfg: FontConfig, name: str, version: str, faces: list[Face], subsets:
         version: npm package version.
         faces: Shipped faces.
         subsets: Shipped subsets.
+        registry: ``npm`` or ``github``; GitHub Packages gets its own install instructions.
 
     Returns:
         Markdown.
@@ -34,9 +61,7 @@ inside your project, so no request goes to a third-party font server.
 
 ## Install
 
-```sh
-npm install {name}
-```
+{_install(name, registry)}
 
 ## Use
 
@@ -67,8 +92,9 @@ No bundler? Link the stylesheet from `node_modules` or copy `files/` and the CSS
 
 ## Versioning
 
-Package version `{version}` ships font version `{cfg.version}` (`MAJOR.MINOR` of the font
-becomes `MAJOR.MINOR.0`: font `1.001` is package `1.1.0`).
+Package version `{version}` ships font version `{cfg.version}`. The two are versioned separately: the
+font as `MAJOR.MINOR` (`1.001`), the package with [SemVer](https://semver.org). Check
+`metadata.json` for the font version of any release of the package.
 
 ## License
 

@@ -2,24 +2,35 @@
 #                       Reusable: Font Publish Workflow                        #
 # ============================================================================ #
 # Runs when a GitHub Release is published (the one deliberate, human click on  #
-# the draft that the post-release workflow prepared). It rebuilds the font     #
-# from the release tag, verifies it, packages it in the upstream layout,       #
-# attests the archive and attaches it to the Release:                          #
+# the draft that the post-release workflow prepared), or by hand as a dry run. #
+# It rebuilds the font from the release tag, verifies it, packages it,         #
+# attests everything and attaches it to the Release:                           #
+#   <Family>-vX.Y.Z.zip              fonts/ (ttf, otf, webfonts), OFL.txt,     #
+#                                    AUTHORS.txt, README.md, ...               #
+#   <family>-<npm version>.tgz       the npm package (WOFF2 + CSS)             #
+#   <Family>-Regular.ttf/.otf/.woff2 every built font as a plain file, so     #
+#                                    releases/latest/download/<file> works     #
+#   fontbakery-report.md             the QA report of the TTFs                 #
+#   SHA256SUMS.txt                   checksums of all of the above             #
 #                                                                              #
-#   <Family>-vX.Y.Z.zip                                                        #
-#     fonts/                      all built formats (ttf, otf, webfonts)       #
-#     OFL.txt, AUTHORS.txt, CONTRIBUTORS.txt, README.md                        #
+# The package is also published to registries (both steps skip a version that  #
+# is already there, so a re-run is safe):                                      #
+#   npmjs.com        opt-in: repository variable PUBLISH_NPM=true. Auth is the #
+#                    NPM_TOKEN secret or, without it, trusted publishing.      #
+#   GitHub Packages  on unless the variable PUBLISH_GITHUB_PACKAGES=false.     #
+#                    A separate tarball with its own README (the registry      #
+#                    needs a token even to install a public package).          #
 #                                                                              #
-# The same fonts are also packaged for npm (`octalfont npm`): WOFF2 files by   #
-# script plus ready-made CSS, so any project can self-host them:               #
-#   npm install @octalmesh/octal-titan                                         #
-# The tarball is always attached to the Release. Publishing to npmjs.com is    #
-# opt-in: set the repository variable PUBLISH_NPM=true. Auth is either the     #
-# NPM_TOKEN secret or, without it, npm trusted publishing (OIDC). The package  #
-# is a plain OFL redistribution; fonts/, names and metadata are untouched.     #
+# The package and the font are versioned separately (npm.version in            #
+# font.yaml is SemVer; the font is MAJOR.MINOR).                               #
+#                                                                              #
+# Dry run: the caller exposes `workflow_dispatch` and passes `tag` (a tag or   #
+# branch) and `dry-run: true`. Everything is built and checked, but nothing is #
+# attached or published (`npm publish --dry-run`); the files are kept as the   #
+# "release-assets" artifact.                                                   #
 #                                                                              #
 # Caller permissions required: contents: write, id-token: write,               #
-# attestations: write. Provenance attestations need a public repository.       #
+# attestations: write, packages: write. Provenance needs a public repository.  #
 #                                                                              #
 # See: RELEASING.md - for more details on the release process.                 #
 # ============================================================================ #
@@ -32,6 +43,16 @@ on:
       python-version:
         type: string
         default: "3.12"
+
+      tag:
+        description: "Tag or branch to build; the tag of the published release by default."
+        type: string
+        default: ""
+
+      dry-run:
+        description: "Build and check everything but attach and publish nothing."
+        type: boolean
+        default: false
 
 permissions:
   contents: "read"
@@ -47,11 +68,16 @@ jobs:
       id-token: "write"
       attestations: "write"
 
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      package-name: ${{ steps.npm.outputs.name }}
+      package-version: ${{ steps.npm.outputs.version }}
+
     steps:
       - name: "Setup: Checkout repository"
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
 
       - name: "Setup: Python"
         uses: actions/setup-python@v7
@@ -64,19 +90,29 @@ jobs:
         run: "pip install -r requirements.txt"
 
       - name: "Run: Verify release tag matches font version"
+        id: meta
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           VERSION=$(octalfont release current)
-          if [ "$TAG" != "v$VERSION" ]; then
-            echo "::error::Release tag '$TAG' does not match the version in sources/font.yaml ('v$VERSION')."
-            exit 1
+          if [ "$DRY_RUN" = "true" ]; then
+            TAG="v$VERSION"
+            echo "::notice::Dry run of $INPUT_TAG as $TAG: nothing will be attached or published."
+          else
+            TAG="$INPUT_TAG"
+            if [ "$TAG" != "v$VERSION" ]; then
+              echo "::error::Release tag '$TAG' does not match the version in sources/font.yaml ('v$VERSION')."
+              exit 1
+            fi
           fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: "Run: Verify sources, requirements and build"
         env:
           SOURCE_DATE_EPOCH: "0"
         run: |
+          octalfont pin --check --github
           octalfont sources
           if [ -n "$(git status --porcelain -- sources/)" ]; then
             echo "::error::Generated sources are stale at this tag."
@@ -88,39 +124,94 @@ jobs:
       - name: "Run: Package"
         env:
           SOURCE_DATE_EPOCH: "0"
-        run: "octalfont package --out dist"
+        run: |
+          mkdir -p dist/release-assets
+          ZIP=$(octalfont package --out dist/zip)
+          cp "$ZIP" dist/release-assets/
 
       - name: "Run: Build npm package"
+        id: npm
         env:
           SOURCE_DATE_EPOCH: "0"
         run: |
-          PKG=$(octalfont npm --out dist/npm)
-          npm pack "$PKG" --pack-destination dist
+          PKG=$(realpath "$(octalfont npm --out dist/npm)")
+          mkdir -p dist/npm-tgz
+          npm pack "$PKG" --pack-destination dist/npm-tgz
+          cp dist/npm-tgz/*.tgz dist/release-assets/
+          echo "name=$(jq -r .name "$PKG/package.json")" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r .version "$PKG/package.json")" >> "$GITHUB_OUTPUT"
+
+      - name: "Run: Build GitHub Packages tarball"
+        if: vars.PUBLISH_GITHUB_PACKAGES != 'false'
+        env:
+          SOURCE_DATE_EPOCH: "0"
+        run: |
+          PKG=$(realpath "$(octalfont npm --registry github --out dist/github-packages)")
+          mkdir -p dist/github-tgz
+          npm pack "$PKG" --pack-destination dist/github-tgz
+
+      - name: "Run: Collect the fonts as plain files"
+        run: |
+          find fonts -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.woff2' \) -exec cp {} dist/release-assets/ \;
+
+      - name: "Run: Font Bakery report"
+        continue-on-error: true
+        run: |
+          TTFS=$(find fonts -type f -name '*.ttf')
+          VERSION=$(octalfont release current)
+          EXCLUDE=""
+          if [ "${VERSION%%.*}" = "0" ]; then EXCLUDE="-x com.google.fonts/check/name/version_format"; fi
+          # shellcheck disable=SC2086
+          fontbakery check-googlefonts --skip-network -l WARN $EXCLUDE \
+            --ghmarkdown dist/release-assets/fontbakery-report.md $TTFS || true
+
+      - name: "Run: Checksums"
+        working-directory: "dist/release-assets"
+        run: |
+          sha256sum -- * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt
 
       - name: "Run: Attest build provenance"
+        if: ${{ !inputs.dry-run }}
         uses: actions/attest@v4
         with:
-          subject-path: |
-            dist/*.zip
-            dist/*.tgz
+          subject-path: "dist/release-assets/*"
 
       - name: "Run: Attach to the release"
+        if: ${{ !inputs.dry-run }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: 'gh release upload "$TAG" dist/*.zip dist/*.tgz --clobber'
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: 'gh release upload "$TAG" dist/release-assets/* --clobber'
 
-      - name: "Run: Keep the npm tarball for the publish job"
+      - name: "Run: Keep the files for inspection (dry run)"
+        if: ${{ inputs.dry-run }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: "release-assets"
+          path: "dist/release-assets/*"
+          retention-days: 7
+
+      - name: "Run: Keep the npm tarball for the publish jobs"
         uses: actions/upload-artifact@v7
         with:
           name: "npm-package"
-          path: "dist/*.tgz"
+          path: "dist/npm-tgz/*.tgz"
+          if-no-files-found: "error"
+
+      - name: "Run: Keep the GitHub Packages tarball for the publish job"
+        if: vars.PUBLISH_GITHUB_PACKAGES != 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: "github-packages-package"
+          path: "dist/github-tgz/*.tgz"
           if-no-files-found: "error"
 
   npm:
     name: "Publish to npm"
     needs: "publish"
-    if: vars.PUBLISH_NPM == 'true'
+    if: inputs.dry-run || vars.PUBLISH_NPM == 'true'
     runs-on: "ubuntu-latest"
     timeout-minutes: 10
 
@@ -130,6 +221,11 @@ jobs:
     permissions:
       contents: "read"
       id-token: "write"
+
+    env:
+      PACKAGE: ${{ needs.publish.outputs.package-name }}
+      VERSION: ${{ needs.publish.outputs.package-version }}
+      DRY: ${{ inputs.dry-run && '--dry-run' || '' }}
 
     steps:
       - name: "Setup: Node.js"
@@ -144,15 +240,78 @@ jobs:
           name: "npm-package"
           path: "dist/"
 
+      - name: "Run: Is this version already on npm?"
+        id: exists
+        run: |
+          if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice::$PACKAGE@$VERSION is already on npm; nothing to publish."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "Run: Check the npm version (trusted publishing needs 11.5.1)"
+        if: steps.exists.outputs.published != 'true' && env.HAS_TOKEN != 'true'
+        env:
+          HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+        run: |
+          CURRENT=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$CURRENT" | sort -V | head -n1)" != "11.5.1" ]; then
+            echo "::error::npm $CURRENT is too old for trusted publishing (needs 11.5.1 or newer)."
+            exit 1
+          fi
+
       - name: "Run: Publish with token"
         env:
           HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        if: env.HAS_TOKEN == 'true'
-        run: 'npm publish dist/*.tgz --access public --provenance'
+        if: steps.exists.outputs.published != 'true' && env.HAS_TOKEN == 'true'
+        run: 'npm publish dist/*.tgz --access public --provenance $DRY'
 
       - name: "Run: Publish with trusted publishing (OIDC)"
         env:
           HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
-        if: env.HAS_TOKEN != 'true'
-        run: 'npm publish dist/*.tgz --access public'
+        if: steps.exists.outputs.published != 'true' && env.HAS_TOKEN != 'true'
+        run: 'npm publish dist/*.tgz --access public $DRY'
+
+  github-packages:
+    name: "Publish to GitHub Packages"
+    needs: "publish"
+    if: vars.PUBLISH_GITHUB_PACKAGES != 'false'
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 10
+
+    permissions:
+      contents: "read"
+      packages: "write"
+
+    env:
+      PACKAGE: ${{ needs.publish.outputs.package-name }}
+      VERSION: ${{ needs.publish.outputs.package-version }}
+      DRY: ${{ inputs.dry-run && '--dry-run' || '' }}
+      REGISTRY: "https://npm.pkg.github.com"
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: "Setup: Node.js"
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@${{ github.repository_owner }}"
+
+      - name: "Setup: Download package"
+        uses: actions/download-artifact@v8
+        with:
+          name: "github-packages-package"
+          path: "dist/"
+
+      - name: "Run: Is this version already on GitHub Packages?"
+        id: exists
+        run: |
+          if npm view "$PACKAGE@$VERSION" version --registry "$REGISTRY" >/dev/null 2>&1; then
+            echo "::notice::$PACKAGE@$VERSION is already on GitHub Packages; nothing to publish."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "Run: Publish"
+        if: steps.exists.outputs.published != 'true'
+        run: 'npm publish dist/*.tgz --registry "$REGISTRY" $DRY'

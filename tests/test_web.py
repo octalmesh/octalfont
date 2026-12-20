@@ -212,3 +212,44 @@ def test_variable_font_gets_weight_range_and_becomes_default(repo):
     assert (pkg / "variable.css").read_text(encoding="utf-8").split("\n\n", 1)[1] == css.split("\n\n", 1)[1]
     assert (pkg / "files/demo-font-latin-wght-normal.woff2").is_file()
     assert "fvar" in TTFont(pkg / "files/demo-font-latin-wght-normal.woff2")
+
+
+def test_package_version_is_separate_from_the_font(repo):
+    cfg = load_config(repo)
+    assert web.package_version(cfg) == web.npm_version(cfg.version)  # older mapping without npm.version
+
+    (repo / "sources/font.yaml").write_text(FONT_YAML + "npm:\n  version: 0.3.7\n", encoding="utf-8")
+    assert web.package_version(load_config(repo)) == "0.3.7"
+
+    (repo / "sources/font.yaml").write_text(FONT_YAML + "npm:\n  version: '1.2'\n", encoding="utf-8")
+
+    with pytest.raises(WebError):
+        web.package_version(load_config(repo))
+
+
+def test_github_packages_variant(repo):
+    (repo / "sources/font.yaml").write_text(
+        FONT_YAML + "npm:\n  version: 0.1.0\n  name: '@example/demo-font'\n", encoding="utf-8"
+    )
+    cfg = load_config(repo)
+    plain = json.loads((web.build_package(cfg, repo / "dist/a") / "package.json").read_text(encoding="utf-8"))
+    target = web.build_package(cfg, repo / "dist/b", "github")
+    github = json.loads((target / "package.json").read_text(encoding="utf-8"))
+    readme = (target / "README.md").read_text(encoding="utf-8")
+
+    assert plain["publishConfig"] == {"access": "public", "provenance": True}
+    assert github["publishConfig"] == {"registry": "https://npm.pkg.github.com"}
+    assert github["version"] == plain["version"] == "0.1.0"
+    assert "@example:registry=https://npm.pkg.github.com" in readme
+    assert "read:packages" in readme
+    assert "npm.pkg.github.com" not in (repo / "dist/a/demo-font/README.md").read_text(encoding="utf-8")
+
+
+def test_github_packages_scope_must_match_the_owner(repo):
+    (repo / "sources/font.yaml").write_text(FONT_YAML + "npm: {name: '@someone-else/demo'}\n", encoding="utf-8")
+
+    with pytest.raises(WebError, match="scope"):
+        web.build_package(load_config(repo), repo / "dist", "github")
+
+    with pytest.raises(WebError, match="registry"):
+        web.build_package(load_config(repo), repo / "dist", "pypi")

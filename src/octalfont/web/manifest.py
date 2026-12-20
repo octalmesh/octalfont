@@ -8,9 +8,10 @@ from .naming import slug
 from .subsets import unicode_range
 
 _LICENSE_ID = "OFL-1.1"
+GITHUB_REGISTRY = "https://npm.pkg.github.com"
 
 
-def package_json(cfg: FontConfig, name: str, version: str, subsets: list[str]) -> dict:
+def package_json(cfg: FontConfig, name: str, version: str, subsets: list[str], registry: str = "npm") -> dict:
     """Describe the package; ``npm.package`` in ``font.yaml`` adds or overrides fields.
 
     Args:
@@ -18,10 +19,12 @@ def package_json(cfg: FontConfig, name: str, version: str, subsets: list[str]) -
         name: npm package name.
         version: npm package version.
         subsets: Shipped subsets.
+        registry: ``npm`` (npmjs.com, published with provenance) or ``github`` (GitHub Packages).
 
     Returns:
         The JSON object.
     """
+    publish = {"registry": GITHUB_REGISTRY} if registry == "github" else {"access": "public", "provenance": True}
     brand = cfg.family.split()[0].lower()
 
     return {
@@ -44,7 +47,7 @@ def package_json(cfg: FontConfig, name: str, version: str, subsets: list[str]) -
             "./package.json": "./package.json",
         },
         "files": ["*.css", "files/", "metadata.json", "OFL.txt", "AUTHORS.txt", "CONTRIBUTORS.txt", "README.md"],
-        "publishConfig": {"access": "public", "provenance": True},
+        "publishConfig": publish,
         **(cfg.npm.get("package", {}) or {}),
     }
 
