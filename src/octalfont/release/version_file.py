@@ -82,7 +82,9 @@ class VersionFile:
 
 # `version:` directly below the top-level `npm:` key of font.yaml
 _NPM_YAML = re.compile(
-    r'(?ms)(^npm:[ \t]*\r?\n(?:[ \t]+[^\n]*\n|[ \t]*\r?\n)*?[ \t]+version:\s*["\']?)([^"\'\s#]+)(["\']?)'
+    r"(?m)(^npm:[ \t]*\r?\n"
+    r"(?:\r?\n|[ \t]+(?:[^ \t\r\n][^\r\n]*)?\r?\n)*?"
+    r'[ \t]+version:[ \t]*["\']?)([^"\'\s#]+)(["\']?)'
 )
 
 
