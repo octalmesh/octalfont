@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from ..errors import ReleaseError
+from .commits import Commit
 
 
 class Git:
@@ -44,6 +45,22 @@ class Git:
 
         return result.stdout
 
+    def commits(self, base: str | None, head: str = "HEAD") -> list[Commit]:
+        """List commits, newest first, without merge commits.
+
+        Args:
+            base: Exclude everything reachable from it; ``None`` for the whole history.
+            head: Newest revision.
+
+        Returns:
+            The commits.
+        """
+        span = f"{base}..{head}" if base else head
+        output = self.run("log", "--no-merges", "--format=%h%x1f%s%x1f%b%x1e", span)
+        records = (record.strip().split("\x1f") for record in output.split("\x1e") if record.strip())
+
+        return [Commit(*[*fields, ""][:3]) for fields in records]
+
     def commit_that_added(self, path: Path) -> str:
         """Find the commit that introduced a file.
 
@@ -72,19 +89,20 @@ class Git:
         """
         return self.run("show", f"{ref}:{path}", check=False)
 
-    def changed_files(self, base: str, head: str) -> list[tuple[str, str]]:
+    def changed_files(self, base: str, head: str = "HEAD", added: bool = False) -> list[str]:
         """List what a branch changed since it left its base.
 
         Args:
             base: Base revision.
             head: Head revision.
+            added: Only the files the branch added.
 
         Returns:
-            ``(status letter, path)`` pairs.
+            Paths relative to the repository.
         """
-        output = self.run("diff", "--name-status", "--no-renames", f"{base}...{head}")
+        only = ["--diff-filter=A"] if added else []
 
-        return [(status, name) for status, _, name in (line.partition("\t") for line in output.splitlines())]
+        return self.run("diff", "--name-only", "--no-renames", *only, f"{base}...{head}").splitlines()
 
     def tags(self, pattern: str) -> list[str]:
         """List tags.

@@ -1,20 +1,19 @@
-"""Changeset-style versioning and release gates (``octalfont release ...``).
+"""Versioning and release gates (``octalfont release ...``).
 
 The same flow is used by this repository and by every font repository:
 
-* a *changeset* is a small Markdown file in ``.changeset/`` that records one
-  change and its bump level (``patch`` / ``minor`` / ``major``);
-* ``release version`` consumes all pending changesets: it bumps the version
-  file, prepends a section to ``CHANGELOG.md`` and deletes the changesets;
-* ``release verify`` is the release gate: the version must have moved forward
-  relative to the ``release`` branch and the changelog must describe it;
+* this repository takes its version from changesets, the font repositories from the commits;
+* release notes list the commits since the ``release`` branch;
+* ``release version`` bumps the version file and prepends a section to ``CHANGELOG.md``;
+* ``release verify`` is the release gate: the version must have moved forward and be documented;
 * ``release check`` tells a pull request that it needs a changeset.
 
-Behaviour is configured by ``.changeset/config.json`` (see ``ReleaseConfig``).
+Configuration: see ``release/config.py``.
 """
 
 from ..errors import ReleaseError
 from .changesets import Changeset, ChangesetStore
+from .commits import Commit
 from .config import ReleaseConfig
 from .service import ReleaseService
 from .versions import FontScheme, SemverScheme, VersionScheme, scheme_for
@@ -22,6 +21,7 @@ from .versions import FontScheme, SemverScheme, VersionScheme, scheme_for
 __all__ = [
     "Changeset",
     "ChangesetStore",
+    "Commit",
     "FontScheme",
     "ReleaseConfig",
     "ReleaseError",

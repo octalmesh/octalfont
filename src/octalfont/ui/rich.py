@@ -125,7 +125,7 @@ class RichReporter(Reporter):
         self.console.print(table)
 
         if upcoming:
-            self.console.print(Text.assemble("current ", current or "", " → next ", (upcoming, "bold green")))
+            self.console.print(Text.assemble("current ", current or "", " -> next ", (upcoming, "bold green")))
         else:
             self.info("Nothing releasable (only empty changesets).")
 
