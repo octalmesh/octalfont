@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 import ufoLib2
 
@@ -16,7 +16,7 @@ _BELOW_CLASSES = {202, 220, 233, 218, 222, 224}
 Bounds = tuple[float, float, float, float]
 
 
-class Side(str, Enum):
+class Side(StrEnum):
     """The side of the base a mark sits on."""
 
     ABOVE = "above"

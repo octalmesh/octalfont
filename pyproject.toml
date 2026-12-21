@@ -22,14 +22,13 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Build Tools",
     "Topic :: Text Processing :: Fonts",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "rich>=13",
     "fonttools[ufo]>=4.50",
@@ -48,10 +47,10 @@ security      = "https://github.com/octalmesh/octalfont/security/policy"
 funding       = "https://sponsor.octalmesh.com"
 
 [project.optional-dependencies]
-build  = ["fontmake>=3.9", "gftools[qa]>=0.9.90", "brotli>=1.1",      "fontbakery[googlefonts]>=0.13"]
-test   = ["pillow>=10",    "skia-pathops>=0.8",   "brotli>=1.1",      "pytest>=8"]
-assets = ["pillow>=10",    "skia-pathops>=0.8"]
-lint   = ["ruff~=0.17.7",  "ty~=1.4",             "poethepoet>=0.30"]
+build  = ["fontmake>=3.9",  "gftools[qa]>=0.9.90", "brotli>=1.1",      "fontbakery[googlefonts]>=0.13"]
+test   = ["pillow>=13.0.0", "skia-pathops>=0.8",   "brotli>=1.1",      "pytest>=8"]
+assets = ["pillow>=13.0.0", "skia-pathops>=0.8"]
+lint   = ["ruff~=0.17.7",   "ty~=1.4",             "poethepoet>=0.30"]
 
 [project.scripts]
 octalfont = "octalfont.cli:main"
@@ -71,7 +70,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length    = 120
-target-version = "py310"
+target-version = "py311"
 src            = ["src", "tests"]
 
 [tool.ruff.lint]
