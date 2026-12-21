@@ -5,7 +5,7 @@
 # project. Two jobs, selected by the event of the caller:                      #
 #  - pull-request (pull_request_target)                                        #
 #      * label      the PR from the type of its title ("feat(x): ..."), so     #
-#                   .github/release.yaml can group the generated notes         #
+#                   the project board and PR lists can be filtered by it       #
 #      * project    add the PR to the project and set its fields:              #
 #                     Status   In Progress while open, Staging once merged     #
 #                     Size     computed from the diff (always recomputed)      #

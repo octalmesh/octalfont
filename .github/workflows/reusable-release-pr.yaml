@@ -6,14 +6,15 @@
 #                                                                              #
 # The PR is a derived artifact - it is rebuilt from scratch, never patched:    #
 #                                                                              #
-#   release-candidate = dev HEAD + one commit that consumes the pending        #
-#                       changesets (`octalfont release version`): new version, #
-#                       CHANGELOG.md section, changesets deleted. Font repos   #
-#                       also regenerate their UFO sources for the new version. #
+#   release-candidate = dev HEAD + one commit with the next version and its    #
+#                       CHANGELOG.md section (`octalfont release version`).    #
+#                       Font repos also regenerate their UFO sources.          #
+#                                                                              #
+# This repository takes the version from changesets, fonts from the commits.   #
 #                                                                              #
 # Rules:                                                                       #
-#  - No releasable changeset on dev -> an open PR is closed, its branch is     #
-#    deleted. Docs-only or CI-only changes (empty changesets) never release.   #
+#  - Nothing to release (no releasable changeset; for a font, no file in       #
+#    `paths` changed) -> an open PR is closed and its branch deleted.          #
 #  - The candidate changed (new commits on dev, new version) -> the PR is      #
 #    moved back to draft: "Ready for review" always refers to what you saw.    #
 #  - The branch is bot-owned and force-pushed. Never push to it by hand.       #
@@ -131,7 +132,7 @@ jobs:
             exit 1
           fi
 
-          NEXT=$(octalfont release next)
+          NEXT=$(octalfont release next --base "origin/$RELEASE")
           if [ -n "$NEXT" ]; then
             echo "pending=true" >> "$GITHUB_OUTPUT"
           else
@@ -146,9 +147,9 @@ jobs:
           NUMBER=$(gh pr list --base "$RELEASE" --head "$CANDIDATE" --state open --json number --jq '.[0].number // empty')
           if [ -n "$NUMBER" ]; then
             gh pr close "$NUMBER" --delete-branch \
-              --comment "Closing: there are no releasable changesets on \`$BASE\`, so there is nothing to release."
+              --comment "Closing: there is nothing to release on \`$BASE\`."
           fi
-          echo "No releasable changesets on $BASE." >> "$GITHUB_STEP_SUMMARY"
+          echo "Nothing to release on $BASE." >> "$GITHUB_STEP_SUMMARY"
 
       - name: "Run: Build release candidate"
         id: "candidate"
@@ -158,8 +159,7 @@ jobs:
         run: |
           git checkout -B "$CANDIDATE" "origin/$BASE"
 
-          VERSION=$(octalfont release version)
-          PREVIOUS=$(octalfont release previous "$VERSION")
+          VERSION=$(octalfont release version --base "origin/$RELEASE")
 
           # Font repositories embed the version in the generated UFO sources
           if [ "$KIND" = "font" ]; then
@@ -180,54 +180,25 @@ jobs:
 
           {
             echo "version=$VERSION"
-            echo "previous=$PREVIOUS"
             echo "changed=$CHANGED"
           } >> "$GITHUB_OUTPUT"
 
       - name: "Run: Write pull request body"
         if: steps.state.outputs.pending == 'true'
         env:
-          VERSION: ${{ steps.candidate.outputs.version }}
-          PREVIOUS: ${{ steps.candidate.outputs.previous }}
+          KIND: ${{ inputs.kind }}
         run: |
-          TOTAL=$(git rev-list --count --no-merges "origin/$RELEASE..origin/$BASE")
+          # Font repositories have no release guide of their own
+          if [ "$KIND" = "tool" ]; then
+            GUIDE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$BASE/docs/RELEASING.md"
+          else
+            GUIDE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/octalfont/blob/dev/docs/RELEASING.md"
+          fi
+
           {
-            echo "## Release v$VERSION"
+            echo "Built by **Releasing: Release PR** from \`$BASE\`. Merge with a **merge commit** - see [RELEASING.md]($GUIDE)."
             echo
-            echo "Maintained automatically by the **Release PR** workflow and rebuilt on every push to \`$BASE\`. Do not push to \`$CANDIDATE\`."
-            echo
-            echo "| | |"
-            echo "|---|---|"
-            echo "| Version | \`$VERSION\` |"
-            if [ -n "$PREVIOUS" ]; then
-              echo "| Previous release | \`$PREVIOUS\` |"
-            else
-              echo "| Previous release | none |"
-            fi
-            echo "| Commits | $TOTAL |"
-            echo
-            echo "### Changelog"
-            echo
-            octalfont release notes "$VERSION"
-            echo
-            echo "<details>"
-            echo "<summary>Commits since the last release</summary>"
-            echo
-            # shellcheck disable=SC2016  # the backticks are literal markdown
-            git log --no-merges --max-count=100 --format='- %s (`%h`)' "origin/$RELEASE..origin/$BASE"
-            if [ "$TOTAL" -gt 100 ]; then
-              echo "- _... and $((TOTAL - 100)) more_"
-            fi
-            echo
-            echo "</details>"
-            echo
-            echo "### Before merging"
-            echo
-            echo "- [ ] CI, CodeQL and **Releasing: Readiness** are green <!-- release-check:ci -->"
-            echo "- [ ] Mark the PR **Ready for review** <!-- release-check:ready -->"
-            echo "- [ ] Merge with a **merge commit** (not squash / rebase)"
-            echo
-            echo "Merging tags \`v$VERSION\`, opens a draft GitHub Release and syncs \`$RELEASE\` back into \`$BASE\`. See [RELEASING.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$BASE/RELEASING.md)."
+            octalfont release notes --base "origin/$RELEASE"
           } > /tmp/release-pr-body.md
 
       - name: "Run: Create or update release PR"
@@ -261,14 +232,10 @@ jobs:
           NUMBER=$(jq -r '.number' <<<"$EXISTING")
           IS_DRAFT=$(jq -r '.isDraft' <<<"$EXISTING")
 
-          # The body is rewritten only when the candidate changed: it is identical
-          # otherwise, and rewriting it would reset the "Before merging" checkboxes
-          # that the Releasing: Checklist workflow keeps up to date.
-          EDIT_ARGS=(--title "$PR_TITLE" --add-label "Release" --add-label "Automated")
-          if [ "$CHANGED" = "true" ]; then
-            EDIT_ARGS+=(--body-file /tmp/release-pr-body.md)
-          fi
-          gh pr edit "$NUMBER" "${EDIT_ARGS[@]}"
+          gh pr edit "$NUMBER" \
+            --title "$PR_TITLE" \
+            --body-file /tmp/release-pr-body.md \
+            --add-label "Release" --add-label "Automated"
 
           if [ "$CHANGED" = "true" ] && [ "$IS_DRAFT" = "false" ]; then
             gh pr ready "$NUMBER" --undo

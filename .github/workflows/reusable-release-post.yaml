@@ -4,11 +4,10 @@
 # Runs on every push to the release branch, i.e. right after the release PR    #
 # is merged. Two independent jobs:                                             #
 #  - tag-release: if the version on release has no tag yet, cuts the annotated #
-#    tag "vX.Y.Z" on the pushed commit and opens a DRAFT GitHub Release. Its   #
-#    notes are the CHANGELOG.md section of that version plus the generated     #
-#    list of merged pull requests. Nothing is distributed yet: that happens    #
-#    when a maintainer clicks "Publish" on the draft (see the publish workflow #
-#    of the repository). Already tagged versions are skipped.                  #
+#    tag "vX.Y.Z" on the pushed commit and opens a DRAFT GitHub Release with   #
+#    the version table and the grouped commits since the previous tag. Nothing #
+#    is distributed until a maintainer clicks "Publish" on the draft. Already  #
+#    tagged versions are skipped.                                              #
 #  - sync-dev: merges release back into dev so the merge commit and the        #
 #    version-bump commit never have to be reconciled by hand. The App must be  #
 #    allowed to push to dev (bypass list of the branch protection / ruleset).  #
@@ -132,6 +131,8 @@ jobs:
           TAG: ${{ steps.info.outputs.tag }}
           TITLE: ${{ inputs.title }}
           KIND: ${{ inputs.kind }}
+          PUBLISH_NPM: ${{ vars.PUBLISH_NPM }}
+          PUBLISH_GITHUB_PACKAGES: ${{ vars.PUBLISH_GITHUB_PACKAGES }}
         run: |
           if gh release list --limit 200 --json tagName | jq -e --arg tag "$TAG" 'any(.[]; .tagName == $tag)' >/dev/null; then
             echo "Release $TAG already exists - skipping."
@@ -139,24 +140,39 @@ jobs:
           fi
 
           PREVIOUS=$(octalfont release previous "$VERSION")
-          ARGS=(-f "tag_name=$TAG")
-          if [ -n "$PREVIOUS" ]; then
-            ARGS+=(-f "previous_tag_name=$PREVIOUS")
-          fi
-
-          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${ARGS[@]}" --jq '.body' > /tmp/generated.md; then
-            echo "_Merged pull requests could not be listed._" > /tmp/generated.md
-          fi
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
 
           {
-            octalfont release notes "$VERSION"
+            echo "$TITLE **$TAG**."
             echo
-            echo "<details>"
-            echo "<summary>Merged pull requests</summary>"
-            echo
-            cat /tmp/generated.md
-            echo
-            echo "</details>"
+
+            if [ "$KIND" = "font" ]; then
+              ZIP="$(sed -n 's/^family:[[:space:]]*//p' sources/font.yaml | tr -d " \"'\r")-$TAG.zip"
+              echo "**Download [$ZIP]($URL/releases/download/$TAG/$ZIP)**: TTF, OTF, WOFF2 and the licence. The single font files under Assets are for direct linking."
+              echo
+
+              PACKAGE=$(jq -r '.npmPackage // empty' .github/release.json)
+              if [ -n "$PACKAGE" ]; then
+                PACKAGE_VERSION=$(octalfont release current --npm)
+                if [ "$PUBLISH_NPM" = "true" ]; then
+                  echo "For the web: \`npm install $PACKAGE@$PACKAGE_VERSION\`"
+                  echo
+                elif [ "$PUBLISH_GITHUB_PACKAGES" != "false" ]; then
+                  echo "For the web: [\`$PACKAGE@$PACKAGE_VERSION\` on GitHub Packages]($URL/pkgs/npm/${PACKAGE#*/})"
+                  echo
+                fi
+              fi
+            else
+              echo "Install: \`pip install \"octalfont @ git+$URL@$TAG\"\`"
+              echo
+            fi
+
+            octalfont release notes --base "$PREVIOUS"
+
+            if [ -n "$PREVIOUS" ]; then
+              echo
+              echo "**Full changelog:** $URL/compare/$PREVIOUS...$TAG"
+            fi
           } > /tmp/release-notes.md
 
           # A 0.x font is a preview: GitHub shows it as a pre-release and never as the latest one
