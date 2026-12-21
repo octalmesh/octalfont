@@ -95,7 +95,6 @@ cd fonts/titan
 git switch dev                  # submodules start on a detached commit
 # edit sources/svg or sources/font.yaml
 uv run octalfont sources        # regenerate UFOs; commit them too
-uv run octalfont release add    # describe the change
 git add -A
 git commit -m "feat: draw dotless i"
 git push

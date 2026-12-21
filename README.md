@@ -305,8 +305,8 @@ automated by the `octal-automation` GitHub App. Read
 </div>
 
 The tool uses [SemVer](https://semver.org) (`vX.Y.Z`); a font uses Google
-Fonts-style `MAJOR.SIGNIFICANTMINORPATCH` versions (`vX.YYY`). In both cases a
-changeset decides the bump.
+Fonts-style `MAJOR.SIGNIFICANTMINORPATCH` versions (`vX.YYY`). A changeset
+decides the bump of the tool, the commit messages that of a font.
 
 ```mermaid
 flowchart LR

@@ -22,8 +22,8 @@ The designspace and the `gftools` configuration are **generated**; never edit th
 3. Run `octalfont sources`: it writes the UFO, the designspace and `config.yaml`
 4. Run `octalfont check` and `octalfont build`; with more than one master the build
    produces a variable font in `fonts/variable/`
-5. Add a changeset (`octalfont release add --bump major`): a new axis is a new product
-   version for Google Fonts
+5. Ask for a new major in the commit (`Release-As: 2.000`): a new axis is a new
+   product version
 
 #
 
