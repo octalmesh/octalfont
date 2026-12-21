@@ -46,11 +46,6 @@ class AddCommand(ReleaseSubcommand):
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Declare the changeset options."""
         parser.add_argument("--bump", choices=BUMPS)
-        parser.add_argument(
-            "--npm-bump",
-            choices=BUMPS,
-            help="level for the npm package (default: the same as the font's); needs npmPackage in the config",
-        )
         parser.add_argument("-m", "--message", help="one-line summary for the changelog")
         parser.add_argument("--empty", action="store_true", help="empty changeset: no version bump, no changelog entry")
         parser.add_argument("--name", help="file name without .md (default: random)")
@@ -61,7 +56,7 @@ class AddCommand(ReleaseSubcommand):
             path = service.changesets.add(None, name=args.name)
         else:
             bump, summary = self._collect(service, args, ui)
-            path = service.changesets.add(bump, summary, name=args.name, npm_bump=args.npm_bump)
+            path = service.changesets.add(bump, summary, name=args.name)
 
         ui.value(path.relative_to(service.root).as_posix())
 
@@ -82,41 +77,61 @@ class AddCommand(ReleaseSubcommand):
         return scheme.normalize_bump(bump), summary
 
 
+def _add_base(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--base", help="ref of the last release (default: origin/<releaseBranch>)")
+
+
 class StatusCommand(ReleaseSubcommand):
     """List what is waiting for release."""
 
     name = "status"
-    help = "list pending changesets and the resulting version"
+    help = "show the next version and the changes it would carry"
+
+    def add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Declare ``--base``."""
+        _add_base(parser)
 
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
-        """Show changesets and the next version."""
-        pending = service.changesets.pending()
-        upcoming = service.next_version() if pending else None
-        current = service.version_file.read() if upcoming else None
-        ui.changesets(pending, current, upcoming)
+        """Show the next version and the pending commits."""
+        base = args.base or service.default_base
 
-        if upcoming and service.npm_version_file:
-            ui.value(
-                f"npm package {service.cfg.npm_package}: "
-                f"{service.npm_version_file.read()} -> {service.next_npm_version()}"
-            )
+        if service.cfg.changesets:
+            pending = service.changesets.pending()
+            upcoming = service.next_version(base)
+            ui.changesets(pending, service.version_file.read() if upcoming else None, upcoming)
+            return 0
+
+        upcoming = service.next_version(base)
+
+        if upcoming is None:
+            ui.success(f"Nothing to release since {base}.")
+            return 0
+
+        ui.value(f"{service.cfg.name}: {service.version_at(base)} -> {upcoming}")
+
+        if service.npm_version_file:
+            ui.value(f"{service.cfg.npm_package}: {service.npm_at(base)} -> {service.next_npm_version(base)}")
+
+        for commit in service.commits(base):
+            ui.value(f"  {commit.hash} {commit.subject}")
 
         return 0
 
 
 class VersionCommand(ReleaseSubcommand):
-    """Apply the pending changesets."""
+    """Apply the next version."""
 
     name = "version"
-    help = "consume changesets: bump version, update the changelog"
+    help = "bump the version and update the changelog"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        """Declare ``--dry-run``."""
+        """Declare ``--base`` and ``--dry-run``."""
+        _add_base(parser)
         parser.add_argument("--dry-run", action="store_true", help="print the next version without writing anything")
 
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
         """Print the new version."""
-        ui.value(service.apply_version(dry_run=args.dry_run))
+        ui.value(service.apply_version(args.base or service.default_base, dry_run=args.dry_run))
 
         return 0
 
@@ -125,15 +140,17 @@ class NextCommand(ReleaseSubcommand):
     """Preview the next version."""
 
     name = "next"
-    help = "print the version the pending changesets would produce"
+    help = "print the version of the next release"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        """Declare ``--npm``."""
+        """Declare ``--base`` and ``--npm``."""
+        _add_base(parser)
         parser.add_argument("--npm", action="store_true", help="print the version of the npm package instead")
 
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
         """Print it, or an empty line."""
-        ui.value((service.next_npm_version() if args.npm else service.next_version()) or "")
+        base = args.base or service.default_base
+        ui.value((service.next_npm_version(base) if args.npm else service.next_version(base)) or "")
 
         return 0
 
@@ -152,7 +169,7 @@ class CurrentCommand(ReleaseSubcommand):
         """Print it."""
         if args.npm:
             if service.npm_version_file is None:
-                raise ReleaseError("this repository has no npm package: set 'npmPackage' in .changeset/config.json")
+                raise ReleaseError("this repository has no npm package: set 'npmPackage' in .github/release.json")
 
             ui.value(service.npm_version_file.read())
         else:
@@ -214,16 +231,16 @@ class NotesCommand(ReleaseSubcommand):
     """Release notes."""
 
     name = "notes"
-    help = "print the changelog section of a version"
+    help = "print the release notes of the current version"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        """Declare the version."""
-        parser.add_argument("version", nargs="?")
+        """Declare ``--base``."""
+        parser.add_argument("--base", help="ref of the previous release; empty for the first one")
 
     def execute(self, service: ReleaseService, args: argparse.Namespace, ui: Reporter) -> int:
-        """Print the section."""
-        version = args.version or service.version_file.read()
-        ui.value(service.changelog.section(version) or f"_No changelog entries found for {version}._")
+        """Print the Markdown."""
+        base = service.default_base if args.base is None else args.base
+        ui.value(service.notes(base or None))
 
         return 0
 
@@ -249,7 +266,7 @@ class ReleaseCommand(CommandGroup):
     """``octalfont release``."""
 
     name = "release"
-    help = "changesets, versioning and release gates"
+    help = "changesets, versioning, release notes and release gates"
     commands = (
         AddCommand(),
         StatusCommand(),

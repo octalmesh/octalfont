@@ -41,3 +41,14 @@ FONT_CONFIG = '{"name": "demo-font", "scheme": "font", "paths": ["sources/**"]}\
 def commit_all(root: Path, message: str) -> None:
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", message)
+
+
+def change(root: Path, message: str, name: str = "src/demo.py") -> None:
+    """Commit a new line in one file."""
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.open("a", encoding="utf-8") as file:
+        file.write("#\n")
+
+    commit_all(root, message)

@@ -10,22 +10,18 @@ from .git import Git
 _SECTIONS = (("major", "Major Changes"), ("minor", "Minor Changes"), ("patch", "Patch Changes"))
 
 
-def render_section(version: str, changesets: list[Changeset], git: Git, npm: tuple[str, str] | None = None) -> str:
+def render_section(version: str, changesets: list[Changeset], git: Git) -> str:
     """Write the entry of one release, grouped by bump level.
 
     Args:
         version: Released version.
         changesets: Changes of the release.
         git: Used to prefix entries with their commit.
-        npm: Name and version of the npm package released together with the font.
 
     Returns:
         Markdown starting with ``## <version>``.
     """
     parts = [f"## {version}\n"]
-
-    if npm:
-        parts.append(f"npm package: `{npm[0]}@{npm[1]}`\n")
 
     for bump, title in _SECTIONS:
         group = [c for c in changesets if c.bump == bump]
@@ -86,7 +82,7 @@ class Changelog:
         """Insert a release above the older ones.
 
         Args:
-            section: Output of ``render_section``.
+            section: Markdown starting with ``## <version>``.
         """
         body = ""
 

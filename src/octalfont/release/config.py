@@ -1,4 +1,8 @@
-"""``.changeset/config.json``."""
+"""Release configuration.
+
+``.changeset/config.json``: the version comes from changesets (the tool).
+``.github/release.json``: the version comes from the commits (the fonts).
+"""
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from .versions import SCHEMES, VersionScheme, scheme_for
 
 CHANGESET_DIR = ".changeset"
 CONFIG_NAME = "config.json"
+COMMITS_CONFIG = ".github/release.json"
 
 
 @dataclass
@@ -18,19 +23,22 @@ class ReleaseConfig:
     """How a repository is released.
 
     Attributes:
-        name: Changelog heading and changeset key.
+        name: Changelog heading.
+        title: Name shown in the version table and release notes; ``name`` by default.
         scheme_name: ``semver`` or ``font``.
         version_file: File holding the version.
         base_branch: Branch pull requests target.
         release_branch: Branch of released code.
         tag_prefix: Prefix of release tags.
         changelog: Changelog file.
-        paths: Globs whose changes require a changeset.
+        paths: Globs whose changes need a changeset, or make a release due without changesets.
+        changesets: Whether changesets decide the release.
         npm_package: Name of the npm package versioned separately from the font
             (its version is ``npm.version`` in ``font.yaml``); ``None`` if there is none.
     """
 
     name: str
+    title: str = ""
     scheme_name: str = "semver"
     version_file: str = "pyproject.toml"
     base_branch: str = "dev"
@@ -39,6 +47,7 @@ class ReleaseConfig:
     changelog: str = "CHANGELOG.md"
     paths: list[str] = field(default_factory=list)
     npm_package: str | None = None
+    changesets: bool = False
 
     @property
     def scheme(self) -> VersionScheme:
@@ -58,11 +67,12 @@ class ReleaseConfig:
         Raises:
             ReleaseError: If it is missing or invalid.
         """
-        where = f"{CHANGESET_DIR}/{CONFIG_NAME}"
-        path = root / CHANGESET_DIR / CONFIG_NAME
+        changesets = (root / CHANGESET_DIR / CONFIG_NAME).is_file()
+        where = f"{CHANGESET_DIR}/{CONFIG_NAME}" if changesets else COMMITS_CONFIG
+        path = root / where
 
         if not path.is_file():
-            raise ReleaseError(f"{where} not found in {root}")
+            raise ReleaseError(f"neither {CHANGESET_DIR}/{CONFIG_NAME} nor {COMMITS_CONFIG} found in {root}")
 
         data = json.loads(path.read_text(encoding="utf-8"))
 
@@ -91,8 +101,10 @@ class ReleaseConfig:
 
         return cls(
             name=data["name"],
+            title=data.get("title") or data["name"],
             scheme_name=scheme,
             paths=list(data.get("paths", [])),
             npm_package=npm_package,
+            changesets=changesets,
             **values,
         )

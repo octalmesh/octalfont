@@ -84,9 +84,6 @@ env/
 .venv/
 .env/
 
-# uv
-uv.lock
-
 # pip-tools
 *.txt~
 

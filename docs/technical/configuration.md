@@ -103,6 +103,9 @@ glyphs:
 
 ## `.changeset/config.json`
 
+Font repositories have no changesets; the same keys live in their
+`.github/release.json`.
+
 ```json
 {
   "name": "octalfont-titan",

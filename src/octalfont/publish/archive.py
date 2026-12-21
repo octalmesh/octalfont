@@ -13,8 +13,7 @@ from ..legal_files import LEGAL_FILES
 # Earliest timestamp the ZIP format can store (1980-01-01)
 _ZIP_EPOCH = 315532800
 _FILE_MODE = 0o644
-# DESCRIPTION/ARTICLE are the family texts Google Fonts shows next to the specimen
-_ARCHIVED_FILES = (*LEGAL_FILES, "README.md", "DESCRIPTION.en_us.html", "ARTICLE.en_us.html")
+_ARCHIVED_FILES = (*LEGAL_FILES, "README.md")
 
 
 def make_archive(cfg: FontConfig, out_dir: Path) -> Path:

@@ -7,11 +7,8 @@
 # attests everything and attaches it to the Release:                           #
 #   <Family>-vX.Y.Z.zip              fonts/ (ttf, otf, webfonts), OFL.txt,     #
 #                                    AUTHORS.txt, README.md, ...               #
-#   <family>-<npm version>.tgz       the npm package (WOFF2 + CSS)             #
-#   <Family>-Regular.ttf/.otf/.woff2 every built font as a plain file, so     #
+#   <Family>-Regular.ttf/.otf/.woff2 every built font as a plain file, so      #
 #                                    releases/latest/download/<file> works     #
-#   fontbakery-report.md             the QA report of the TTFs                 #
-#   SHA256SUMS.txt                   checksums of all of the above             #
 #                                                                              #
 # The package is also published to registries (both steps skip a version that  #
 # is already there, so a re-run is safe):                                      #
@@ -137,7 +134,6 @@ jobs:
           PKG=$(realpath "$(octalfont npm --out dist/npm)")
           mkdir -p dist/npm-tgz
           npm pack "$PKG" --pack-destination dist/npm-tgz
-          cp dist/npm-tgz/*.tgz dist/release-assets/
           echo "name=$(jq -r .name "$PKG/package.json")" >> "$GITHUB_OUTPUT"
           echo "version=$(jq -r .version "$PKG/package.json")" >> "$GITHUB_OUTPUT"
 
@@ -163,14 +159,13 @@ jobs:
           if [ "${VERSION%%.*}" = "0" ]; then EXCLUDE="-x com.google.fonts/check/name/version_format"; fi
           # shellcheck disable=SC2086
           fontbakery check-googlefonts --skip-network -l WARN $EXCLUDE \
-            --ghmarkdown dist/release-assets/fontbakery-report.md $TTFS || true
+            --ghmarkdown fontbakery-report.md $TTFS || true
 
-      - name: "Run: Checksums"
-        working-directory: "dist/release-assets"
-        run: |
-          sha256sum -- * > ../SHA256SUMS.txt
-          mv ../SHA256SUMS.txt .
-          cat SHA256SUMS.txt
+          if [ -s fontbakery-report.md ]; then
+            cat fontbakery-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Font Bakery produced no report; see the log of this step."
+          fi
 
       - name: "Run: Attest build provenance"
         if: ${{ !inputs.dry-run }}
