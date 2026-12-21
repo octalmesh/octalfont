@@ -1,5 +1,24 @@
 # octalfont
 
+## 0.6.0
+
+### Minor Changes
+
+- 0edfd4e: Font repositories no longer use changesets: versions come from the commits since
+  `release` (`.github/release.json`), `Release-As:` asks for a new major.
+
+- 5293d3d: Font releases no longer attach the npm tarball, `SHA256SUMS.txt` or the Font
+  Bakery report, and the zip drops `DESCRIPTION.en_us.html`.
+
+- 5b52468: Release pull requests and GitHub Releases show a version table, What's new and
+  commits grouped by type. The checklist workflows and the merged pull request list
+  are gone.
+
+### Patch Changes
+
+- fadf4e0: The `build` extra installs `fontbakery`, which `gftools[qa]` no longer brings,
+  so the Font Bakery steps run again.
+
 ## 0.5.1
 
 ### Patch Changes
