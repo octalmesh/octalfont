@@ -1,7 +1,7 @@
 # Building the Fonts
 
 Fonts are built with the `octalfont` command-line tool from the SVG drawings
-kept in a font repository. The tool is a Python package (Python 3.10 or newer);
+kept in a font repository. The tool is a Python package (Python 3.11 or newer);
 a font repository pins the exact tool version it was built with in its own
 `requirements.txt`.
 
@@ -9,7 +9,7 @@ a font repository pins the exact tool version it was built with in its own
 
 | Requirement  | Why                                                               |
 |--------------|-------------------------------------------------------------------|
-| Python 3.10+ | runs the tool                                                     |
+| Python 3.11+ | runs the tool                                                     |
 | Git          | submodules, changesets and the release commands                   |
 | A venv       | keeps the font tooling away from your system Python (recommended) |
 

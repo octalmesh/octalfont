@@ -1,0 +1,137 @@
+# ============================================================================ #
+#                              Bump Fonts Workflow                             #
+# ============================================================================ #
+# After a tool release, opens one pull request into dev of every font          #
+# repository (the submodules of .gitmodules) that moves requirements.txt and   #
+# the workflow references to the new tag together (`octalfont pin`).           #
+#                                                                              #
+# Auth: the octal-automation GitHub App (BOT_CLIENT_ID, BOT_PRIVATE_KEY),      #
+# installed on the font repositories with write access to contents, pull       #
+# requests and workflows.                                                      #
+#                                                                              #
+# See: docs/RELEASING.md                                                       #
+# ============================================================================ #
+
+name: "Releasing: Bump Fonts"
+
+on:
+  release:
+    types: ["published"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tool release tag, e.g. v1.0.0"
+        required: true
+
+concurrency:
+  group: "bump-fonts"
+  cancel-in-progress: false
+
+permissions:
+  contents: "read"
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  list:
+    name: "List fonts"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    outputs:
+      fonts: ${{ steps.list.outputs.fonts }}
+
+    steps:
+      - name: "Setup: Checkout repository"
+        uses: actions/checkout@v7
+
+      - name: "Run: Read .gitmodules"
+        id: "list"
+        run: |
+          FONTS=$(git config --file .gitmodules --get-regexp '\.url$' |
+            awk '{print $2}' | sed 's#.*/##; s#\.git$##' | jq -Rnc '[inputs]')
+          echo "fonts=$FONTS" >> "$GITHUB_OUTPUT"
+
+  bump:
+    name: "Bump ${{ matrix.font }}"
+    needs: "list"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        font: ${{ fromJSON(needs.list.outputs.fonts) }}
+
+    env:
+      BRANCH: "chore/bump-octalfont"
+
+    steps:
+      - name: "Setup: GitHub App token"
+        id: "app"
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID || vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.font }}
+          permission-contents: "write"
+          permission-pull-requests: "write"
+          permission-workflows: "write"
+
+      - name: "Setup: Checkout the released tool"
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          path: "tool"
+
+      - name: "Setup: Checkout the font"
+        uses: actions/checkout@v7
+        with:
+          repository: "${{ github.repository_owner }}/${{ matrix.font }}"
+          ref: "dev"
+          path: "font"
+          token: ${{ steps.app.outputs.token }}
+
+      - name: "Setup: Python"
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: "Setup: Install octalfont"
+        run: pip install ./tool
+
+      - name: "Run: Pin and open the pull request"
+        working-directory: "font"
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          octalfont pin "$TAG"
+
+          if git diff --quiet; then
+            echo "Already on $TAG." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          octalfont pin --check
+
+          ID=$(gh api "/users/${SLUG}[bot]" --jq .id)
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
+
+          TITLE="chore(deps): bump octalfont to $TAG"
+          git checkout -b "$BRANCH"
+          git commit --all --message "$TITLE"
+          git push --force origin "$BRANCH"
+
+          BODY="Moves \`requirements.txt\` and the workflow references to [octalfont $TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)."
+          NUMBER=$(gh pr list --base dev --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+
+          if [ -n "$NUMBER" ]; then
+            gh pr edit "$NUMBER" --title "$TITLE" --body "$BODY"
+          else
+            gh label create "Dependencies" --color "0366d6" 2>/dev/null || true
+            gh pr create --base dev --head "$BRANCH" --title "$TITLE" --body "$BODY" --label "Dependencies"
+          fi
+
+          echo "$TITLE: pull request is up to date." >> "$GITHUB_STEP_SUMMARY"

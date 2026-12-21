@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from functools import cached_property
 
 import ufoLib2
@@ -13,7 +13,7 @@ from ..composites import CompositeConfig
 from ..config import FontConfig
 
 
-class Level(str, Enum):
+class Level(StrEnum):
     """Severity of a finding."""
 
     PASS = "PASS"

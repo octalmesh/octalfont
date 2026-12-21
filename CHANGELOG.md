@@ -1,5 +1,21 @@
 # octalfont
 
+## 0.7.0
+
+### Minor Changes
+
+- dd5db82: Drop Python 3.10 support (`requires-python = ">=3.11"`) and raise the minimum
+  `pillow` version to `>=13.0.0` in the `assets` and `test` extras, removing the
+  Python 3.10 branches (`pillow`, `filelock`) from `uv.lock`. Migrate `Level` and
+  `Side` from `(str, Enum)` to `enum.StrEnum`.
+
+### Patch Changes
+
+- 7b9ef21: Publishing a release opens a pull request in every font repository that pins it.
+
+- 7b0fe3f: Dependabot now runs monthly with cooldown windows, grouped updates across all
+  Python dependencies and GitHub Actions, and adjusted PR limits.
+
 ## 0.6.0
 
 ### Minor Changes
