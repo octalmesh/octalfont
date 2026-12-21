@@ -57,14 +57,14 @@ level among the pending ones wins (`patch`, `minor`, `major`). Without one there
 is no release. `CI: Quality` asks for a changeset when a file in `paths` of
 `.changeset/config.json` changes; `release add --empty` says none is needed.
 
-**Fonts (`MAJOR.MINOR` and an npm package `X.Y.Z`).** A release is due when a
-file in `paths` of `.github/release.json` changed since `release`. The font
-takes one minor step, and the npm package follows the commit types:
+**Fonts (`MAJOR.MINOR` and an npm package `X.Y.Z`).** No changesets. A release is
+due when a file in `paths` of `.github/release.json` changed since `release`.
+The font takes one minor step, and the npm package follows the commit types:
 
-| Commits since the last release | npm package                 |
-|--------------------------------|-----------------------------|
-| anything else                  | patch                       |
-| `feat`                         | minor                       |
+| Commits since the last release | npm package   |
+|--------------------------------|---------------|
+| anything else                  | patch         |
+| `feat`                         | minor         |
 | `!` or `BREAKING CHANGE:`      | major (minor below `1.0.0`) |
 
 A new font major is a decision, so ask for it in a commit footer. The npm package
@@ -98,18 +98,20 @@ its changeset texts as *What's new*.
   GitHub Packages is on unless `PUBLISH_GITHUB_PACKAGES=false`.
 - GitHub shows a SHA-256 for every asset, and each one has a build-provenance
   attestation (`gh attestation verify <file> --repo <owner>/<repo>`).
-- The Font Bakery report is in the summary of the publishing run.
+- The Font Bakery report is in the summary of the publish run.
 - A `0.x` font release is a GitHub *pre-release*.
 
-**Rehearsal:** *Actions -> Releasing: Publish -> Run workflow* with a branch and
+**Rehearsal:** *Actions → Releasing: Publish → Run workflow* with a branch and
 *dry_run* on builds everything and publishes nothing.
 
 <div align="center">
   <h2 id="updating-the-tool-in-a-font-repository">Updating the tool in a font repository</h2>
 </div>
 
-Release the tool first, then run `octalfont pin vX.Y.Z` in the font repository.
-It moves `requirements.txt` and the workflow references to that tag together;
+Publishing a tool release runs *Releasing: Bump Fonts*: it opens one pull
+request into `dev` of every font repository that moves `requirements.txt` and the
+workflow references to the new tag (`octalfont pin vX.Y.Z`). *Run workflow* with
+a tag does the same by hand.
 `octalfont pin --check` (CI and Publish) rejects branches and mixed versions.
 
 <div align="center">
