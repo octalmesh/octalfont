@@ -8,6 +8,7 @@ from .naming import slug
 from .subsets import unicode_range
 
 _LICENSE_ID = "OFL-1.1"
+TYPES_FILE = "index.d.ts"
 GITHUB_REGISTRY = "https://npm.pkg.github.com"
 
 
@@ -38,15 +39,27 @@ def package_json(cfg: FontConfig, name: str, version: str, subsets: list[str], r
         "bugs": {"url": f"{cfg.repository}/issues"},
         "keywords": ["font", "fonts", "woff2", "self-hosted", "typography", brand, slug(cfg), *subsets],
         "sideEffects": ["*.css"],
+        "main": "./index.css",  # resolvers that ignore "exports" (eslint-plugin-import)
         "style": "index.css",
+        "types": f"./{TYPES_FILE}",
+        "typesVersions": {"*": {"*.css": [f"./{TYPES_FILE}"]}},  # moduleResolution "node10"
         "exports": {
-            ".": "./index.css",
-            "./*.css": "./*.css",
+            ".": {"types": f"./{TYPES_FILE}", "default": "./index.css"},
+            "./*.css": {"types": f"./{TYPES_FILE}", "default": "./*.css"},
             "./files/*": "./files/*",
             "./metadata.json": "./metadata.json",
             "./package.json": "./package.json",
         },
-        "files": ["*.css", "files/", "metadata.json", "OFL.txt", "AUTHORS.txt", "CONTRIBUTORS.txt", "README.md"],
+        "files": [
+            "*.css",
+            TYPES_FILE,
+            "files/",
+            "metadata.json",
+            "OFL.txt",
+            "AUTHORS.txt",
+            "CONTRIBUTORS.txt",
+            "README.md",
+        ],
         "publishConfig": publish,
         **(cfg.npm.get("package", {}) or {}),
     }

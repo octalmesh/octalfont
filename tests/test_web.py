@@ -127,7 +127,8 @@ def test_build_package_layout(repo):
     meta = json.loads((pkg / "package.json").read_text(encoding="utf-8"))
 
     assert meta["name"] == "@example/demo-font" and meta["version"] == "1.12.0"
-    assert meta["license"] == "OFL-1.1" and meta["exports"]["."] == "./index.css"
+    assert meta["license"] == "OFL-1.1" and meta["exports"]["."] == {"types": "./index.d.ts", "default": "./index.css"}
+    assert (pkg / "index.d.ts").is_file() and meta["main"] == "./index.css"
     assert "CONTRIBUTORS.txt" in meta["files"] and not (pkg / "CONTRIBUTORS.txt").exists()
 
 
