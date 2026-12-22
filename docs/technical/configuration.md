@@ -198,18 +198,24 @@ assets:
   specimen:
     format: specimen
     out: article
-    canvas: [1520, 1012]                  # default
-    padding: 0.06                         # fraction of the width on every side, or [x, y]
-    line_height: 1.0                      # multiples of ascender - descender
-    letter_spacing: 0                     # extra units between glyphs
-    font_size: 0                          # px per em; 0 fits the text into the canvas
+    canvas: [1520, 0]           # default; 0 sizes that side to the text, [0, 0] needs font_size
+    padding: 0.04               # default; a number, [x, y] or [top, right, bottom, left]
+    align: center               # left | center | right
+    valign: middle              # top | middle | bottom; matters when the height is fixed
+    line_height: 1.0            # multiples of ascender - descender
+    letter_spacing: 0           # extra units between glyphs
+    font_size: 0                # px per em; 0 fits the text into the canvas
     theme: {light: "#000", dark: "#fff"}  # default
-    sheets:                               # file name: lines of text
+    background: {}              # {light: "#fff", dark: "#0d1117"}; transparent when unset
+    sheets:                     # file name: lines of text
       name: ["Octal", "Titan"]
-      latin:                              # a sheet may override any size above
+      latin:                    # a sheet may override any size above
         lines: ["ABCDEF", "abcdef"]
         line_height: 1.3
 ```
+
+A padding number is a fraction of the width on every side; in a list, left and right are
+fractions of the width, top and bottom of the height.
 
 A character without a glyph fails the run. Kerning is not applied.
 
