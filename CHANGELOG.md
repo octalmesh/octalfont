@@ -1,5 +1,15 @@
 # octalfont
 
+## 0.8.0
+
+### Minor Changes
+
+- 4807ab6: The release zip includes the About article and its images from `article/`; `article.dir` in `font.yaml` changes the folder.
+
+- 96c8024: `octalfont assets` renders specimen sheets (`format: specimen`): lines of text set in the family, in light and dark, with configurable canvas, padding, line height, letter spacing and font size.
+
+- f3c6199: The npm package ships TypeScript declarations, so `import "@octalmesh/<family>"` type-checks without `/index.css`.
+
 ## 0.7.0
 
 ### Minor Changes

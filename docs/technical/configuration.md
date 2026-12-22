@@ -62,6 +62,9 @@ build:
 
 npm:                             # optional, for `octalfont npm`
   name: "@octalmesh/octal-titan" # default: @<github owner>/<family-slug>
+
+article:                         # optional
+  dir: article                   # default; ARTICLE.en_us.html and images, added to the release zip
 ```
 
 | Key            | Notes                                                                                                |
@@ -184,6 +187,31 @@ lets the next run delete its own stale files; hand-made files are left alone.
 
 In a `fixed` frame a glyph that does not fit is first moved into the padding and
 only scaled down if it is larger than the whole canvas. Both cases are listed.
+
+## Specimen sheets
+
+`format: specimen` sets lines of text in the family and writes each sheet twice:
+`<sheet>.svg` (light theme) and `<sheet>_white.svg` (dark theme).
+
+```yaml
+assets:
+  specimen:
+    format: specimen
+    out: article
+    canvas: [1520, 1012]                  # default
+    padding: 0.06                         # fraction of the width on every side, or [x, y]
+    line_height: 1.0                      # multiples of ascender - descender
+    letter_spacing: 0                     # extra units between glyphs
+    font_size: 0                          # px per em; 0 fits the text into the canvas
+    theme: {light: "#000", dark: "#fff"}  # default
+    sheets:                               # file name: lines of text
+      name: ["Octal", "Titan"]
+      latin:                              # a sheet may override any size above
+        lines: ["ABCDEF", "abcdef"]
+        line_height: 1.3
+```
+
+A character without a glyph fails the run. Kerning is not applied.
 
 ## Tall artboards
 

@@ -74,3 +74,47 @@ def test_unknown_key_is_rejected(project: Path):
 
     with pytest.raises(ConfigError, match="sise"):
         AssetExporter(load_config(project)).export()
+
+
+def test_specimen_writes_both_themes(project: Path):
+    cfg_file = project / "sources" / "font.yaml"
+    cfg_file.write_text(YAML + "  sheets: {format: specimen, out: article, sheets: {abc: [Aa, B]}}\n", encoding="utf-8")
+
+    AssetExporter(load_config(project), ["sheets"]).export()
+
+    light = (project / "article/abc.svg").read_text(encoding="utf-8")
+    dark = (project / "article/abc_white.svg").read_text(encoding="utf-8")
+    assert 'fill="#000"' in light and light.replace('fill="#000"', 'fill="#fff"') == dark
+
+
+def test_specimen_rejects_a_missing_character(project: Path):
+    cfg_file = project / "sources" / "font.yaml"
+    cfg_file.write_text(YAML + "  sheets: {format: specimen, out: article, sheets: {abc: [Z]}}\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="no glyph for Z"):
+        AssetExporter(load_config(project), ["sheets"]).export()
+
+
+def _sheet(project: Path, body: str) -> str:
+    cfg_file = project / "sources" / "font.yaml"
+    cfg_file.write_text(
+        YAML + f"  sheets: {{format: specimen, out: article, sheets: {{abc: {body}}}}}\n", encoding="utf-8"
+    )
+    AssetExporter(load_config(project), ["sheets"]).export()
+
+    return (project / "article/abc.svg").read_text(encoding="utf-8")
+
+
+def test_specimen_sheet_overrides_sizes(project: Path):
+    default = _sheet(project, "[A, A]")
+
+    assert _sheet(project, "{lines: [A, A], line_height: 2}") != default
+    assert 'width="800" height="600"' in _sheet(project, "{lines: [A], canvas: [800, 600]}")
+
+
+@pytest.mark.parametrize(
+    ("body", "error"), [("{lines: [A], font_size: 99999}", "does not fit"), ("{lines: [A], gap: 1}", "gap")]
+)
+def test_specimen_rejects_bad_sizes(project: Path, body: str, error: str):
+    with pytest.raises(ConfigError, match=error):
+        _sheet(project, body)

@@ -13,7 +13,7 @@ from ..errors import WebError
 from ..legal_files import LEGAL_FILES, LICENSE_FILE
 from .css import font_face, stylesheet
 from .faces import Face, cmap_of, find_faces, write_woff2
-from .manifest import metadata_json, package_json
+from .manifest import TYPES_FILE, metadata_json, package_json
 from .naming import package_name, package_version, slug
 from .readme import readme
 from .subsets import subset_codepoints
@@ -94,6 +94,7 @@ class PackageBuilder:
         for file_name, rules in self._stylesheets(subsets, default).items():
             _write_text(self.target / file_name, stylesheet(self.cfg, file_name, rules))
 
+        _write_text(self.target / TYPES_FILE, "export {};\n")  # CSS has no bindings, TS only needs a module
         self._write_manifests(subsets, default)
         self._copy_legal_files()
 

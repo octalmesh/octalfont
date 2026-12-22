@@ -3,14 +3,14 @@ revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
+    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name == 'cpython' and platform_python_implementation == 'PyPy'",
-    "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
-    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
-    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name != 'cpython' and platform_python_implementation == 'PyPy'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name != 'cpython'",
+    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
     "python_full_version < '3.11.5' and implementation_name != 'cpython'",
 ]
 
@@ -1478,8 +1478,8 @@ version = "3.6.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
-    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name != 'cpython'",
+    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
     "python_full_version < '3.11.5' and implementation_name != 'cpython'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6a/51/63fe664f3908c97be9d2e4f1158eb633317598cfa6e1fc14af5383f17512/networkx-3.6.1.tar.gz", hash = "sha256:26b7c357accc0c8cde558ad486283728b65b6a95d85ee1cd66bafab4c8168509", size = 2517025, upload-time = "2025-12-08T17:02:39.908Z" }
@@ -1493,9 +1493,9 @@ version = "3.7"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
+    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name == 'cpython' and platform_python_implementation == 'PyPy'",
-    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name != 'cpython' and platform_python_implementation == 'PyPy'",
 ]
@@ -1536,8 +1536,8 @@ version = "2.4.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
-    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name != 'cpython'",
+    "python_full_version < '3.11.5' and implementation_name == 'cpython'",
     "python_full_version < '3.11.5' and implementation_name != 'cpython'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d0/ad/fed0499ce6a338d2a03ebae59cd15093910c8875328855781952abf6c2fe/numpy-2.4.6.tar.gz", hash = "sha256:f3a3570c4a2a16746ac2c31a7c7c7b0c186b95ce902e33db6f28094ed7387dda", size = 20735807, upload-time = "2026-05-18T23:37:14.07Z" }
@@ -1621,9 +1621,9 @@ version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
+    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name == 'cpython' and platform_python_implementation == 'PyPy'",
-    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name != 'cpython' and platform_python_implementation == 'PyPy'",
 ]
@@ -1698,7 +1698,7 @@ wheels = [
 
 [[package]]
 name = "octalfont"
-version = "0.6.0"
+version = "0.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "fonttools" },
@@ -3019,12 +3019,12 @@ version = "4.1.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
+    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name == 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name == 'cpython' and platform_python_implementation == 'PyPy'",
-    "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
-    "python_full_version >= '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and implementation_name != 'cpython' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and implementation_name != 'cpython' and platform_python_implementation == 'PyPy'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name == 'cpython'",
     "python_full_version >= '3.11.5' and python_full_version < '3.12' and implementation_name != 'cpython'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/57/81/cca525e61310a48ce0e1e52e91e6decd9dbdf3c2c349ff650a97fb401378/soupsieve-4.1.6.tar.gz", hash = "sha256:7bf8e1f92ffd3fffa5ed6e6bea5522ffebb7ea54e1d50e53552f3f5973bd6290", size = 206795, upload-time = "2026-12-19T16:47:36.533Z" }

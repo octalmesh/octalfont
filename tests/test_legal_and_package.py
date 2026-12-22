@@ -8,6 +8,7 @@ import ufoLib2
 
 from octalfont.check import CheckContext, Finding, LegalCheck
 from octalfont.config import load_config
+from octalfont.errors import ConfigError
 from octalfont.publish import make_archive
 
 FONT_YAML = """family: Demo Font
@@ -95,3 +96,29 @@ def test_archive_is_deterministic_and_skips_missing_contributors(font_repo, monk
 def test_archive_requires_built_fonts(font_repo):
     with pytest.raises(FileNotFoundError):
         make_archive(load_config(font_repo), font_repo / "dist")
+
+
+@pytest.mark.parametrize("folder", ["article", "docs/article"])
+def test_archive_includes_the_article(font_repo, folder):
+    cfg_file = font_repo / "sources/font.yaml"
+
+    if folder != "article":
+        cfg_file.write_text(cfg_file.read_text(encoding="utf-8") + f"\narticle:\n  dir: {folder}\n", encoding="utf-8")
+
+    article = font_repo / folder / "ARTICLE.en_us.html"
+    article.parent.mkdir(parents=True)
+    article.write_text("<p>x</p>\n", encoding="utf-8")
+    (font_repo / "fonts/ttf").mkdir(parents=True, exist_ok=True)
+    (font_repo / "fonts/ttf/DemoFont-Regular.ttf").write_bytes(b"ttf")
+
+    with zipfile.ZipFile(make_archive(load_config(font_repo), font_repo / "dist")) as zf:
+        assert f"DemoFont-v1.002/{folder}/ARTICLE.en_us.html" in zf.namelist()
+
+
+@pytest.mark.parametrize("folder", [".", "../x", "/tmp"])
+def test_article_dir_must_stay_inside_the_repository(font_repo, folder):
+    cfg_file = font_repo / "sources/font.yaml"
+    cfg_file.write_text(cfg_file.read_text(encoding="utf-8") + f"\narticle:\n  dir: {folder}\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match=r"article\.dir"):
+        load_config(font_repo)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
@@ -63,6 +63,25 @@ def _validate(cfg: FontConfig) -> None:
     if len(cfg.vendor_id) != gf.VENDOR_ID_LENGTH or not cfg.vendor_id.isascii():
         problems.append(f"vendor_id must be exactly {gf.VENDOR_ID_LENGTH} ASCII characters")
 
+    article = Path(cfg.article_dir)
+    root = cfg.root.resolve()
+
+    # "." would pack the whole repository into the release archive
+    invalid_article = (
+        article.is_absolute()
+        or bool(article.anchor)
+        or PurePosixPath(cfg.article_dir).is_absolute()
+        or ".." in article.parts
+        or not article.parts
+    )
+
+    if not invalid_article:
+        resolved = (root / article).resolve()
+        invalid_article = resolved == root or not resolved.is_relative_to(root)
+
+    if invalid_article:
+        problems.append(f"article.dir '{cfg.article_dir}' must be a folder inside the repository")
+
     if problems:
         raise ConfigError("font.yaml invalid:\n  - " + "\n  - ".join(problems))
 
@@ -117,6 +136,7 @@ def load_config(path: str | Path) -> FontConfig:
         npm=data.get("npm", {}) or {},
         assets=data.get("assets", {}) or {},
         codepoints=_codepoints(data.get("codepoints") or {}),
+        article_dir=str((data.get("article") or {}).get("dir", "article")),
     )
 
     _validate(cfg)
