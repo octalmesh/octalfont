@@ -17,7 +17,8 @@ from .groups import group_of
 from .manifest import clean_stale
 from .outline import outline
 from .renderers import RENDERERS
-from .target import Target, load_targets
+from .specimen import write_specimens
+from .target import SPECIMEN, Target, load_targets
 
 
 @dataclass
@@ -95,6 +96,10 @@ class AssetExporter:
         paths = {name: outline(ufo, name) for name in ufo.keys()}  # noqa: SIM118 - Font iterates glyphs, not names
 
         for target_name, target in self.targets.items():
+            if target.format == SPECIMEN:
+                reports[target_name].written += write_specimens(self.cfg, target, ufo, style)
+                continue
+
             for name in ufo.lib["public.glyphOrder"]:
                 if matches(name, target.include) and not matches(name, target.exclude):
                     relative = Path(style) / group_of(name, folders) / f"{name}.{target.format}"
