@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -117,4 +118,39 @@ def test_specimen_sheet_overrides_sizes(project: Path):
 )
 def test_specimen_rejects_bad_sizes(project: Path, body: str, error: str):
     with pytest.raises(ConfigError, match=error):
+        _sheet(project, body)
+
+
+@pytest.mark.parametrize("padding", ["0", "0.1", "[0.1, 0.2]"])
+@pytest.mark.parametrize("canvas", ["[800, 0]", "[0, 600]", "[0, 0]"])
+def test_specimen_canvas_follows_the_text(project: Path, canvas: str, padding: str):
+    size = ", font_size: 100" if canvas == "[0, 0]" else ""
+    svg = _sheet(project, f"{{lines: [A, B], canvas: {canvas}, padding: {padding}{size}}}")
+    width, height = (int(value) for value in re.search(r'width="(\d+)" height="(\d+)"', svg).groups())
+
+    assert width > 0 and height > 0
+    assert canvas != "[800, 0]" or width == 800
+    assert canvas != "[0, 600]" or height == 600
+
+
+def test_specimen_alignment_and_background(project: Path):
+    body = "{lines: [AB, A], canvas: [800, 600], font_size: 100%s}"
+    results = {
+        _sheet(project, body % f", align: {a}, valign: {v}")
+        for a in ("left", "center", "right")
+        for v in ("top", "bottom")
+    }
+
+    assert len(results) == 6
+    assert '<rect width="100%" height="100%" fill="#123456"/>' in _sheet(
+        project, '{lines: [A], background: {light: "#123456"}}'
+    )
+    assert _sheet(project, "{lines: [A], padding: [0.1, 0, 0, 0]}") != _sheet(project, "{lines: [A], padding: 0}")
+
+
+@pytest.mark.parametrize(
+    "body", ["{lines: [A], align: up}", "{lines: [A], padding: [1, 2, 3]}", "{lines: [A], padding: 0.5}"]
+)
+def test_specimen_rejects_bad_layout(project: Path, body: str):
+    with pytest.raises(ConfigError, match=r"align|padding"):
         _sheet(project, body)
