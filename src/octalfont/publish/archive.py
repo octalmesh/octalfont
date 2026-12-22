@@ -50,6 +50,13 @@ def make_archive(cfg: FontConfig, out_dir: Path) -> Path:
     ]
     entries += [(cfg.root / name, f"{stem}/{name}") for name in _ARCHIVED_FILES if (cfg.root / name).is_file()]
 
+    # gftools reads the article from the archive named in METADATA.pb
+    entries += [
+        (p, f"{stem}/{p.relative_to(cfg.root).as_posix()}")
+        for p in sorted((cfg.root / cfg.article_dir).rglob("*"))
+        if p.is_file() and not p.name.startswith(".")  # the assets manifest is not content
+    ]
+
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, arc in entries:
             info = zipfile.ZipInfo(arc, date_time=stamp)

@@ -142,6 +142,7 @@ class FontConfig:
         npm: Overrides for ``octalfont npm``.
         assets: Output sets of ``octalfont assets``.
         codepoints: Custom glyphs: name to code points.
+        article_dir: Folder of the About article and its images, relative to ``root``.
     """
 
     root: Path
@@ -170,6 +171,7 @@ class FontConfig:
     npm: dict[str, Any] = field(default_factory=dict)
     assets: dict[str, Any] = field(default_factory=dict)
     codepoints: dict[str, list[int]] = field(default_factory=dict)
+    article_dir: str = "article"
 
     @property
     def copyright(self) -> str:
