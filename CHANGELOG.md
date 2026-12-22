@@ -1,5 +1,13 @@
 # octalfont
 
+## 0.8.1
+
+### Patch Changes
+
+- 0a039b7: Specimen sheets gain `align`, `valign`, `background` and four-value `padding`; a
+  `canvas` side of `0` follows the text. The default canvas is now `[1520, 0]` and
+  the default padding `0.04`.
+
 ## 0.8.0
 
 ### Minor Changes
